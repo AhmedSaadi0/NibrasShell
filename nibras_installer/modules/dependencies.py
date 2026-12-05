@@ -97,11 +97,11 @@ def install_arch(install_optional):
 def install_void(install_optional):
     print(YELLOW + "Adding Void extra repository with hyprland..." + NC)
     run_command_verbose(
-        "echo repository=https://raw.githubusercontent.com/Encoded14/void-extra/repository-x86_64-glibc | sudo tee /etc/xbps.d/20-void-extra.conf"
+        "echo repository=https://repo.osowoso.org/x86_64 | sudo tee /etc/xbps.d/00-OCO.conf"
     )
     run_command_verbose("sudo xbps-install -S")
 
-    required_pkgs = "hyprland quickshell plasma-nm playerctl polkit-kde-agent dolphin konsole brightnessctl gammastep wl-clipboard sysstat bc sassc systemsettings acpi fish-shell gnome-bluetooth power-profiles-daemon lm_sensors matugen libcap-progs vnstat nethogs xz jq python3-devel dbus-devel glib-devel cmake nerd-fonts"
+    required_pkgs = "hyprland quickshell+ plasma-nm playerctl polkit-kde-agent dolphin konsole brightnessctl gammastep wl-clipboard sysstat bc sassc systemsettings acpi fish-shell gnome-bluetooth power-profiles-daemon lm_sensors matugen libcap-progs vnstat nethogs xz jq python3-devel dbus-devel glib-devel cmake nerd-fonts"
     optional_pkgs = "strawberry easyeffects blueman telegram-desktop kvantum firefox kitty alacritty"
 
     command = f"sudo xbps-install -y {required_pkgs}"
