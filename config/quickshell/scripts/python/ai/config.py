@@ -58,6 +58,7 @@ PRESETS = {
         "system_instruction": prompt.SYSTEM_ACTION_PROMPT,
         "json_mode": True,
         "temperature": 0.7,
+        "validator": prompt.validate_system_action,
     },
     "color_palette": {
         "system_instruction": prompt.COLOR_PALETTE_PROMPT,

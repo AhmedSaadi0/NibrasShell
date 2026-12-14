@@ -323,6 +323,14 @@ ShellRoot {
             }
 
             IpcHandler {
+                target: "SmartCapsule"
+
+                function previewSystemAction(key: string, index: int) {
+                    CapsuleTester.previewSystemAction(key, index);
+                }
+            }
+
+            IpcHandler {
                 target: "NibrasLock"
 
                 function pamTest(password: string): void {

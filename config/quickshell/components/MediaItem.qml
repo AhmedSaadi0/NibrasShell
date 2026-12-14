@@ -154,16 +154,18 @@ Item {
             anchors.fill: parent
             fillMode: Image.PreserveAspectCrop
             asynchronous: !mItem.syncLoad
-            cache: true
+            // cache: true makes Qt keep EVERY decoded GIF frame in RAM (QMovie::CacheAll).
+            cache: false
 
             source: mItem.source
             playing: mItem.active && mItem.visible
             paused: !playing
 
-            // Low keeps the half-res path; High uses the shared physical-pixel cap.
+            // Low keeps the half-res path. High uses the GIF's own size: the screen-size cap
+            // would scale a small GIF up and store each frame at full-screen ARGB cost.
             sourceSize: mItem.quality === "Low"
                 ? Qt.size(parent.width / 2, parent.height / 2)
-                : ((mItem.maxSourceSize.width > 0 && mItem.maxSourceSize.height > 0) ? mItem.maxSourceSize : undefined)
+                : undefined
 
             // في وضع Low: نلغي التنعيم
             smooth: mItem.quality === "High"

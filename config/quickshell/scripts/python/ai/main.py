@@ -125,6 +125,8 @@ def main() -> None:
     }
 
     try:
+        validator = None
+
         # قراءة وتجهيز التاريخ الحالي
         try:
             history: List[Dict[str, str]] = json.loads(args.history)
@@ -168,6 +170,7 @@ def main() -> None:
                 final_temp = preset_config.get("temperature", final_temp)
             if preset_config.get("json_mode"):
                 final_json_mode = True
+            validator = preset_config.get("validator")
 
         # الحصول على الـ Provider وتوليد الإجابة
         llm = get_provider(args, final_system, final_temp, final_json_mode)
@@ -188,6 +191,13 @@ def main() -> None:
                 final_response_data = get_fallback_response(
                     args.preferred_language
                 )
+
+            if validator is not None:
+                errors = validator(final_response_data)
+                if errors:
+                    raise ValueError(
+                        "Invalid structured response: " + "; ".join(errors)
+                    )
 
         # تحديث التاريخ قبل إرجاعه (إضافة دورة المحادثة الحالية)
         updated_history = list(history)

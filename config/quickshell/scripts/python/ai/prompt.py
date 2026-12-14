@@ -27,6 +27,7 @@ from prompts import (
     SYSTEM_ANALYST_PROMPT,
     TODO_MASTER_PROMPT,
     WEATHER_MASTER_PROMPT,
+    validate_system_action,
 )
 from prompts.idle_capsule import build_idle_user_message
 
@@ -64,4 +65,5 @@ __all__ = [
     "SYSTEM_ACTION_PROMPT",
     "SPIKE_ANALYST_PROMPT",
     "BOOT_SOLUTION_PROMPT",
+    "validate_system_action",
 ]

@@ -2,16 +2,136 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Services.UPower
 import "root:/config/ConstValues.js" as C
 import "root:/config"
 import "root:/themes"
+import "root:/services"
 
 Singleton {
     id: root
 
+    property int _previewCursor: 0
+
     // دالة مساعدة للاختيار العشوائي من المصفوفات
     function getRandom(arr) {
         return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function _previewEntries() {
+        const data = SystemService.systemActionResponses;
+        const entries = [];
+        if (!data)
+            return entries;
+
+        const keys = Object.keys(data);
+        for (let k = 0; k < keys.length; k++) {
+            const key = keys[k];
+            const value = data[key];
+            if (Array.isArray(value)) {
+                for (let i = 0; i < value.length; i++)
+                    entries.push({ key: key, index: i });
+            } else {
+                entries.push({ key: key, index: -1 });
+            }
+        }
+        return entries;
+    }
+
+    function previewNext() {
+        const entries = root._previewEntries();
+        if (entries.length === 0) {
+            console.warn("[Preview] No system actions loaded.");
+            return;
+        }
+        const entry = entries[root._previewCursor % entries.length];
+        root._previewCursor = (root._previewCursor + 1) % entries.length;
+        root.previewSystemAction(entry.key, entry.index);
+    }
+
+    function previewSystemAction(key, index) {
+        const data = SystemService.systemActionResponses;
+        if (!data || !data[key]) {
+            console.warn("[Preview] Unknown key:", key);
+            return;
+        }
+
+        const entry = data[key];
+        const safeIndex = (typeof index === "number" && index >= 0)
+            ? Math.floor(index) : 0;
+        const item = Array.isArray(entry) ? entry[safeIndex % entry.length] : entry;
+        if (!item || !item.text) {
+            console.warn("[Preview] Missing response:", key, index);
+            return;
+        }
+
+        console.info(`[Preview] ${key}[${Array.isArray(entry) ? safeIndex : "-"}] format=${item.format || "-"}`);
+
+        if (key.indexOf("battery_") === 0) {
+            CapsuleCoordinator.triggerBatteryAlert(Number(key.substring(8)));
+            return;
+        }
+        if (key === "charging" || key === "discharging") {
+            CapsuleCoordinator.handleChargingState(key, safeIndex);
+            return;
+        }
+        if (key.endsWith("_sustained")) {
+            if (key.indexOf("temp_") === 0)
+                CapsuleCoordinator.handleTemperatureAlert(93, false, true, 300000, safeIndex);
+            else if (key.indexOf("cpu_") === 0)
+                CapsuleCoordinator.handleResourceAlert("CPU", 0.93, false, true, 300000, safeIndex);
+            else if (key.indexOf("ram_") === 0)
+                CapsuleCoordinator.handleResourceAlert("RAM", 0.93, false, true, 300000, safeIndex);
+            return;
+        }
+        if (key.endsWith("_alerts")) {
+            if (key.indexOf("temp_") === 0)
+                CapsuleCoordinator.handleTemperatureAlert(93, false, false, 0, safeIndex);
+            else if (key.indexOf("cpu_") === 0)
+                CapsuleCoordinator.handleResourceAlert("CPU", 0.93, false, false, 0, safeIndex);
+            else if (key.indexOf("ram_") === 0)
+                CapsuleCoordinator.handleResourceAlert("RAM", 0.93, false, false, 0, safeIndex);
+            return;
+        }
+
+        if (key.indexOf("power_") === 0) {
+            const profile = key === "power_performance"
+                ? PowerProfile.Performance
+                : key === "power_powersaver"
+                    ? PowerProfile.PowerSaver
+                    : PowerProfile.Balanced;
+            CapsuleCoordinator.handlePowerProfileChange(profile);
+            return;
+        }
+
+        let icon = "󰍹";
+        let color = ThemeManager.selectedTheme.colors.primary;
+        let fallbackEmotion = item.emotion || "thinking";
+        let fallbackText = "System action";
+        if (key === "shutdown") {
+            icon = "\uf011";
+            color = ThemeManager.selectedTheme.colors.error;
+            fallbackEmotion = "sleeping";
+            fallbackText = "System shutting down... Goodbye!";
+        } else if (key === "reboot") {
+            icon = "\uf01e";
+            color = ThemeManager.selectedTheme.colors.secondary;
+            fallbackEmotion = "happy";
+            fallbackText = "System is restarting...";
+        } else if (key === "suspend") {
+            icon = "\uf186";
+            color = ThemeManager.selectedTheme.colors.tertiary;
+            fallbackEmotion = "sleeping";
+            fallbackText = "System is going to sleep...";
+        } else if (key === "logout") {
+            icon = "\uf08b";
+            fallbackEmotion = "wink";
+            fallbackText = "Logging out... See you soon!";
+        }
+
+        CapsuleCoordinator.showSystemAction(
+            key, fallbackEmotion, fallbackText, icon, color, 5000
+        );
     }
 
     // ========================================================================
@@ -211,5 +331,10 @@ Singleton {
                     EyeController.showEmotion("focused", 1000);
             }
         }
+    }
+
+    NibrasShellShortcut {
+        name: "testSystemAction"
+        onPressed: root.previewNext()
     }
 }

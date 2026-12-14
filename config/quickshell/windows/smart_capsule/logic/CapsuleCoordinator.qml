@@ -395,8 +395,9 @@ Singleton {
         });
     }
 
-    function handleChargingState() {
-        if (SystemService.isCharging) {
+    function handleChargingState(previewKey = "", forcedIndex = -1) {
+        const isCharging = previewKey ? previewKey === "charging" : SystemService.isCharging;
+        if (isCharging) {
             // --- حالة توصيل الشاحن ---
             root._lastAlertLevel = -1;
 
@@ -404,7 +405,7 @@ Singleton {
                 root.updateEyes("happy", 4000);
 
             let colors = getColorsForState("success");
-            const chargeResponse = SystemService._nextArrayResponse("charging", "Charging: " + Math.round(SystemService.batteryPercent * 100) + "%", "happy");
+            const chargeResponse = SystemService._nextArrayResponse("charging", "Charging: " + Math.round(SystemService.batteryPercent * 100) + "%", "happy", forcedIndex);
             CapsuleManager.request({
                 priority: C.NOTIFICATION,
                 source: C.SRC_BATTERY,
@@ -423,7 +424,7 @@ Singleton {
                 root.updateEyes("suspicious", 3000);
 
             let colors = getColorsForState("info");
-            const dischargeResponse = SystemService._nextArrayResponse("discharging", "Power Disconnected: " + Math.round(SystemService.batteryPercent * 100) + "%", "suspicious");
+            const dischargeResponse = SystemService._nextArrayResponse("discharging", "Power Disconnected: " + Math.round(SystemService.batteryPercent * 100) + "%", "suspicious", forcedIndex);
             CapsuleManager.request({
                 priority: C.NOTIFICATION,
                 source: C.SRC_BATTERY,
@@ -435,7 +436,8 @@ Singleton {
                 timeout: root._batChargingTimeout
             });
 
-            monitorBatteryDischarge();
+            if (!previewKey)
+                monitorBatteryDischarge();
         }
     }
 
@@ -544,7 +546,7 @@ Singleton {
         return `${minutes}m ${seconds}s`;
     }
 
-    function handleTemperatureAlert(currentTemp, playTone, isReminder, activeForMs) {
+    function handleTemperatureAlert(currentTemp, playTone, isReminder, activeForMs, forcedIndex = -1) {
         var icon = "󰔏";
         var isCritical = currentTemp >= 95;
         var stateType = isCritical ? "critical" : "warning";
@@ -552,24 +554,26 @@ Singleton {
         var colors = getColorsForState(stateType);
 
         var title;
-        var fallbackText;
         if (isCritical) {
-            title = "Thermal Emergency";
-            fallbackText = "Thermal Emergency: " + Math.round(currentTemp) + "°C";
+            title = qsTr("Thermal Emergency");
         } else if (currentTemp >= 90) {
-            title = "High Temperature";
-            fallbackText = "High Temperature: " + Math.round(currentTemp) + "°C";
+            title = qsTr("High Temperature");
         } else {
-            title = "Elevated Temperature";
-            fallbackText = "Elevated Temperature: " + Math.round(currentTemp) + "°C";
+            title = qsTr("Elevated Temperature");
         }
+        const fallbackText = title;
 
         const durationText = isReminder ? root._formatAlertDuration(activeForMs) : "";
         const fallbackEmotion = isCritical ? "shocked" : "suspicious";
-        const tempResponse = isReminder ? {
-            text: title + ": " + Math.round(currentTemp) + "°C for " + durationText,
-            emotion: "thinking"
-        } : SystemService._nextArrayResponse("temp_alerts", fallbackText, fallbackEmotion);
+        const tempResponse = SystemService._nextArrayResponse(
+            isReminder ? "temp_alerts_sustained" : "temp_alerts",
+            fallbackText,
+            fallbackEmotion,
+            forcedIndex
+        );
+        const facts = isReminder
+            ? " · " + Math.round(currentTemp) + "°C · " + durationText
+            : " · " + Math.round(currentTemp) + "°C";
 
         root.updateEyes(tempResponse.emotion || fallbackEmotion, root._resourceAlertTimeout);
 
@@ -577,7 +581,7 @@ Singleton {
             priority: priority,
             source: C.SRC_SYSTEM,
             icon: icon,
-            text: tempResponse.text,
+            text: tempResponse.text + facts,
             progress: Math.min(1, currentTemp / 110),
             withProgress: true,
             changeH: false,
@@ -589,7 +593,7 @@ Singleton {
         });
     }
 
-    function handleResourceAlert(type, value, playTone, isReminder, activeForMs) {
+    function handleResourceAlert(type, value, playTone, isReminder, activeForMs, forcedIndex = -1) {
         var pct = Math.round(value * 100);
 
         var isCritical = pct >= 95;
@@ -600,11 +604,11 @@ Singleton {
 
         if (type === "CPU") {
             icon = "";
-            title = isReminder ? "CPU Still High" : "High CPU Load";
+            title = isReminder ? qsTr("CPU Still High") : qsTr("High CPU Load");
             emotion = isReminder ? "thinking" : (isCritical ? "shocked" : "focused");
         } else {
             icon = "";
-            title = isReminder ? "Memory Still High" : "High Memory Usage";
+            title = isReminder ? qsTr("Memory Still High") : qsTr("High Memory Usage");
             emotion = isReminder ? "thinking" : (isCritical ? "sad" : "confused");
         }
 
@@ -614,26 +618,12 @@ Singleton {
 
         const durationText = isReminder ? root._formatAlertDuration(activeForMs) : "";
 
-        var aiResponse;
-        if (isReminder) {
-            if (type === "CPU") {
-                aiResponse = {
-                    text: title + ": " + pct + "% for " + durationText,
-                    emotion: emotion
-                };
-            } else {
-                aiResponse = {
-                    text: title + ": " + pct + "% for " + durationText,
-                    emotion: emotion
-                };
-            }
-        } else {
-            if (type === "CPU") {
-                aiResponse = SystemService._nextArrayResponse("cpu_alerts", title + ": " + pct + "%", emotion);
-            } else {
-                aiResponse = SystemService._nextArrayResponse("ram_alerts", title + ": " + pct + "%", emotion);
-            }
-        }
+        const alertKey = type === "CPU" ? "cpu_alerts" : "ram_alerts";
+        const responseKey = isReminder ? alertKey + "_sustained" : alertKey;
+        const aiResponse = SystemService._nextArrayResponse(responseKey, title, emotion, forcedIndex);
+        const facts = isReminder
+            ? " · " + pct + "% · " + durationText
+            : " · " + pct + "%";
 
         console.warn(`Coordinator: ${type} Alert! Usage: ${pct}%${isReminder ? `, active for ${durationText}` : ""}`);
 
@@ -643,7 +633,7 @@ Singleton {
             priority: priority,
             source: C.SRC_SYSTEM,
             icon: icon,
-            text: aiResponse.text,
+            text: aiResponse.text + facts,
             progress: value,
             withProgress: true,
             changeH: false,
@@ -752,6 +742,20 @@ Singleton {
             text: fallbackText,
             emotion: fallbackEmotion
         };
+    }
+
+    function showSystemAction(actionKey, fallbackEmotion, fallbackText, icon, color, timeout = 5000) {
+        const response = root.getSystemActionResponse(actionKey, fallbackEmotion, fallbackText);
+        root.updateEyes(response.emotion, timeout);
+
+        CapsuleManager.request({
+            priority: C.NOTIFICATION,
+            source: "System",
+            icon: icon,
+            text: response.text,
+            bgColor1: color,
+            timeout: timeout
+        });
     }
 
     function handleThemeUpdate(themeName) {

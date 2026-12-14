@@ -53,8 +53,8 @@ Singleton {
         actionResponses.retrySystemActionMessages();
     }
 
-    function _nextArrayResponse(key, fallbackText, fallbackEmotion) {
-        return actionResponses._nextArrayResponse(key, fallbackText, fallbackEmotion);
+    function _nextArrayResponse(key, fallbackText, fallbackEmotion, forcedIndex = -1) {
+        return actionResponses._nextArrayResponse(key, fallbackText, fallbackEmotion, forcedIndex);
     }
 
     // =========================================================

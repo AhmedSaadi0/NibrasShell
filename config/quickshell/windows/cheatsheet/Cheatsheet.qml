@@ -3,9 +3,11 @@ import Quickshell
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell.Io
+import Quickshell.Wayland
 import "root:/themes"
 import "root:/config/EventNames.js" as Events
 import "root:/config"
+import "root:/services"
 import "root:/components"
 
 // TODO: -> Improve this and seprat in into several files
@@ -15,6 +17,7 @@ PanelWindow {
     implicitWidth: 1400
     implicitHeight: 900
     color: "transparent"
+    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     Process {
         id: getBindings
@@ -45,6 +48,7 @@ PanelWindow {
 
     Component.onCompleted: {
         root.rebuildCategories();
+        root.rebuildAiCategories();
         getBindings.startAction();
         EventBus.on(Events.OPEN_CHEATSHEET, function () {
             root.visible = !root.visible;
@@ -57,7 +61,16 @@ PanelWindow {
         onPressed: root.visible = !root.visible
     }
 
+    Shortcut {
+        sequence: "Escape"
+        enabled: root.visible
+        onActivated: root.visible = false
+    }
+
     property var hyprBinds: []
+    property string activeTab: "shortcuts"
+    property var aiCategories: []
+    property int aiResponseCount: 0
 
     // دالة لتحويل modmask إلى اسم مفهوم
     // TODO: -> make sure to cover all modmask
@@ -154,6 +167,162 @@ PanelWindow {
     }
 
     onHyprBindsChanged: rebuildCategories()
+    onVisibleChanged: if (visible) root.rebuildAiCategories()
+
+    function formatLabel(formatId) {
+        switch (formatId) {
+        case "observation": return "ملاحظة";
+        case "question": return "سؤال";
+        case "fake_log": return "سجل";
+        case "confession": return "اعتراف";
+        case "comparison": return "مقارنة";
+        case "verdict": return "حكم";
+        case "understatement": return "تهوين";
+        case "dialogue": return "حوار";
+        case "one_liner": return "سطر واحد";
+        case "diagnosis": return "تشخيص";
+        case "patience": return "صبر";
+        case "countdown": return "عد تنازلي";
+        case "escalation": return "تصاعد";
+        case "bargaining": return "مساومة";
+        case "resignation": return "استسلام";
+        case "sarcasm": return "سخرية";
+        case "concern": return "قلق";
+        case "overheard": return "سماع";
+        default: return formatId || "-";
+        }
+    }
+
+    function singleLabel(key) {
+        switch (key) {
+        case "shutdown": return "إغلاق";
+        case "reboot": return "إعادة تشغيل";
+        case "suspend": return "تعليق";
+        case "logout": return "تسجيل خروج";
+        case "power_performance": return "وضع الأداء";
+        case "power_balanced": return "الوضع المتوازن";
+        case "power_powersaver": return "توفير الطاقة";
+        default: return key;
+        }
+    }
+
+    function rebuildAiCategories() {
+        const data = SystemService.systemActionResponses;
+        const result = [];
+        if (!data || typeof data !== "object") {
+            root.aiCategories = [];
+            root.aiResponseCount = 0;
+            return;
+        }
+
+        const colors = ThemeManager.selectedTheme.colors;
+        const singleKeys = [
+            "shutdown", "reboot", "suspend", "logout",
+            "power_performance", "power_balanced", "power_powersaver"
+        ];
+        const batteryLevels = [40, 30, 23, 22, 21, 20, 15, 10, 8, 7, 6, 5, 4, 3];
+        let entries = [];
+
+        singleKeys.forEach(key => {
+            const item = data[key];
+            if (item && item.text) {
+                entries.push({
+                    key: key,
+                    index: -1,
+                    text: item.text,
+                    emotion: item.emotion || "",
+                    context: singleLabel(key),
+                    warning: false
+                });
+            }
+        });
+        if (entries.length > 0) {
+            result.push({
+                label: "أوامر النظام",
+                accent: colors.primary,
+                headerText: colors.onPrimary,
+                responses: entries
+            });
+        }
+
+        entries = [];
+        batteryLevels.forEach(level => {
+            const key = "battery_" + level;
+            const item = data[key];
+            if (item && item.text) {
+                entries.push({
+                    key: key,
+                    index: -1,
+                    text: item.text,
+                    emotion: item.emotion || "",
+                    context: level + "%" + ((level === 15 || level === 8 || level === 3) ? " · تحذير حفظ" : ""),
+                    warning: level === 15 || level === 8 || level === 3
+                });
+            }
+        });
+        if (entries.length > 0) {
+            result.push({
+                label: "البطارية",
+                accent: colors.secondary,
+                headerText: colors.onSecondary,
+                responses: entries
+            });
+        }
+
+        const arrayGroups = [
+            { label: "الشحن", key: "charging", accent: colors.tertiary, headerText: colors.onTertiary },
+            { label: "فصل الشاحن", key: "discharging", accent: colors.primaryContainer, headerText: colors.onPrimaryContainer },
+            { label: "المعالج — التحذير الأولي", key: "cpu_alerts", accent: colors.primary, headerText: colors.onPrimary },
+            { label: "المعالج — الاستمرار", key: "cpu_alerts_sustained", accent: Qt.darker(colors.primary, 1.15), headerText: colors.onPrimary },
+            { label: "الذاكرة — التحذير الأولي", key: "ram_alerts", accent: colors.secondary, headerText: colors.onSecondary },
+            { label: "الذاكرة — الاستمرار", key: "ram_alerts_sustained", accent: Qt.darker(colors.secondary, 1.15), headerText: colors.onSecondary },
+            { label: "الحرارة — التحذير الأولي", key: "temp_alerts", accent: colors.error, headerText: colors.onError },
+            { label: "الحرارة — الاستمرار", key: "temp_alerts_sustained", accent: Qt.darker(colors.error, 1.15), headerText: colors.onError }
+        ];
+
+        arrayGroups.forEach(group => {
+            const items = data[group.key];
+            if (!Array.isArray(items))
+                return;
+
+            entries = [];
+            items.forEach((item, index) => {
+                if (item && item.text) {
+                    entries.push({
+                        key: group.key,
+                        index: index,
+                        text: item.text,
+                        emotion: item.emotion || "",
+                        context: formatLabel(item.format) + " · " + index,
+                        warning: false
+                    });
+                }
+            });
+            if (entries.length > 0) {
+                result.push({
+                    label: group.label,
+                    accent: group.accent,
+                    headerText: group.headerText,
+                    responses: entries
+                });
+            }
+        });
+
+        root.aiCategories = result;
+        root.aiResponseCount = result.reduce((total, group) => total + group.responses.length, 0);
+    }
+
+    Connections {
+        target: SystemService
+
+        function onSystemActionResponsesChanged() {
+            root.rebuildAiCategories();
+        }
+
+        function onSystemActionResponsesReadyChanged() {
+            root.rebuildAiCategories();
+        }
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -212,7 +381,9 @@ PanelWindow {
         // إحصائيات
         Text {
             id: stats
-            text: "📊 " + hyprBinds.filter(bind => bind.has_description).length + " shortcuts available • " + categorizedShortcuts.length + " modifier groups"
+            text: root.activeTab === "shortcuts"
+                ? "📊 " + hyprBinds.filter(bind => bind.has_description).length + " shortcuts available • " + categorizedShortcuts.length + " modifier groups"
+                : "🤖 " + root.aiResponseCount + " ردًا • " + root.aiCategories.length + " مجموعات"
             font.pixelSize: ThemeManager.selectedTheme.typography.small
             font.family: ThemeManager.selectedTheme.typography.bodyFont
             color: ThemeManager.selectedTheme.colors.onSurfaceVariant
@@ -223,12 +394,83 @@ PanelWindow {
             }
         }
 
+        Row {
+            id: tabBar
+            anchors {
+                top: stats.bottom
+                topMargin: 16
+                horizontalCenter: parent.horizontalCenter
+            }
+            spacing: 10
+
+            Rectangle {
+                width: 210
+                height: 42
+                radius: ThemeManager.selectedTheme.dimensions.elementRadius
+                color: root.activeTab === "shortcuts"
+                    ? ThemeManager.selectedTheme.colors.primary
+                    : ThemeManager.selectedTheme.colors.surfaceContainerHigh
+                border.width: 1
+                border.color: root.activeTab === "shortcuts"
+                    ? ThemeManager.selectedTheme.colors.primary
+                    : Qt.rgba(ThemeManager.selectedTheme.colors.primary.r, ThemeManager.selectedTheme.colors.primary.g, ThemeManager.selectedTheme.colors.primary.b, 0.1)
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "⌨️ اختصارات Hyprland"
+                    font.pixelSize: ThemeManager.selectedTheme.typography.baseFontSize
+                    font.family: ThemeManager.selectedTheme.typography.bodyFont
+                    font.bold: true
+                    color: root.activeTab === "shortcuts"
+                        ? ThemeManager.selectedTheme.colors.onPrimary
+                        : ThemeManager.selectedTheme.colors.onSurface
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.activeTab = "shortcuts"
+                }
+            }
+
+            Rectangle {
+                width: 210
+                height: 42
+                radius: ThemeManager.selectedTheme.dimensions.elementRadius
+                color: root.activeTab === "ai"
+                    ? ThemeManager.selectedTheme.colors.primary
+                    : ThemeManager.selectedTheme.colors.surfaceContainerHigh
+                border.width: 1
+                border.color: root.activeTab === "ai"
+                    ? ThemeManager.selectedTheme.colors.primary
+                    : Qt.rgba(ThemeManager.selectedTheme.colors.primary.r, ThemeManager.selectedTheme.colors.primary.g, ThemeManager.selectedTheme.colors.primary.b, 0.1)
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "🤖 ردود النظام"
+                    font.pixelSize: ThemeManager.selectedTheme.typography.baseFontSize
+                    font.family: ThemeManager.selectedTheme.typography.bodyFont
+                    font.bold: true
+                    color: root.activeTab === "ai"
+                        ? ThemeManager.selectedTheme.colors.onPrimary
+                        : ThemeManager.selectedTheme.colors.onSurface
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.activeTab = "ai"
+                }
+            }
+        }
+
         // الشبكة الرئيسية
         Flickable {
             id: mainFlickable
+            visible: root.activeTab === "shortcuts"
             anchors {
-                top: stats.bottom
-                topMargin: 30
+                top: tabBar.bottom
+                topMargin: 20
                 bottom: parent.bottom
                 bottomMargin: 30
                 left: parent.left
@@ -401,6 +643,167 @@ PanelWindow {
                     }
                 }
             }
+        }
+
+        Flickable {
+            id: aiFlickable
+            visible: root.activeTab === "ai"
+            anchors {
+                top: tabBar.bottom
+                topMargin: 20
+                bottom: parent.bottom
+                bottomMargin: 30
+                left: parent.left
+                leftMargin: 30
+                right: parent.right
+                rightMargin: 30
+            }
+            contentWidth: aiFlow.width
+            contentHeight: aiFlow.height
+            clip: true
+
+            Flow {
+                id: aiFlow
+                width: aiFlickable.width
+                spacing: 25
+
+                Repeater {
+                    model: root.aiCategories
+
+                    Rectangle {
+                        width: Math.min(aiFlow.width, 430)
+                        height: 500
+                        color: ThemeManager.selectedTheme.colors.surfaceContainerHigh
+                        radius: ThemeManager.selectedTheme.dimensions.baseRadius
+                        border.width: 1
+                        border.color: Qt.rgba(ThemeManager.selectedTheme.colors.primary.r, ThemeManager.selectedTheme.colors.primary.g, ThemeManager.selectedTheme.colors.primary.b, 0.1)
+
+                        Column {
+                            width: parent.width - 30
+                            anchors.centerIn: parent
+                            spacing: ThemeManager.selectedTheme.dimensions.spacingLarge
+
+                            Rectangle {
+                                width: parent.width
+                                height: 55
+                                color: modelData.accent
+                                radius: ThemeManager.selectedTheme.dimensions.elementRadius
+
+                                gradient: Gradient {
+                                    GradientStop {
+                                        position: 0.0
+                                        color: modelData.accent
+                                    }
+                                    GradientStop {
+                                        position: 1.0
+                                        color: Qt.darker(modelData.accent, 1.1)
+                                    }
+                                }
+
+                                Text {
+                                    text: modelData.label
+                                    font.pixelSize: ThemeManager.selectedTheme.typography.heading3Size
+                                    font.family: ThemeManager.selectedTheme.typography.bodyFont
+                                    font.bold: true
+                                    color: modelData.headerText
+                                    anchors.centerIn: parent
+                                }
+
+                                Text {
+                                    text: modelData.responses.length + " ردًا"
+                                    font.pixelSize: ThemeManager.selectedTheme.typography.small
+                                    font.family: ThemeManager.selectedTheme.typography.bodyFont
+                                    color: modelData.headerText
+                                    anchors {
+                                        right: parent.right
+                                        rightMargin: 15
+                                        verticalCenter: parent.verticalCenter
+                                    }
+                                }
+                            }
+
+                            ListView {
+                                width: parent.width
+                                height: 400
+                                clip: true
+                                spacing: ThemeManager.selectedTheme.dimensions.spacingMedium
+                                model: modelData.responses
+
+                                delegate: Rectangle {
+                                    width: ListView.view.width
+                                    height: Math.max(80, aiResponseColumn.height + 16)
+                                    color: modelData.warning
+                                        ? Qt.rgba(ThemeManager.selectedTheme.colors.error.r, ThemeManager.selectedTheme.colors.error.g, ThemeManager.selectedTheme.colors.error.b, 0.12)
+                                        : ThemeManager.selectedTheme.colors.surfaceContainer
+                                    radius: ThemeManager.selectedTheme.dimensions.elementRadius
+                                    border.width: 1
+                                    border.color: modelData.warning
+                                        ? ThemeManager.selectedTheme.colors.error
+                                        : Qt.rgba(ThemeManager.selectedTheme.colors.primary.r, ThemeManager.selectedTheme.colors.primary.g, ThemeManager.selectedTheme.colors.primary.b, 0.05)
+
+                                    Column {
+                                        id: aiResponseColumn
+                                        width: parent.width - 20
+                                        anchors.centerIn: parent
+                                        spacing: 4
+
+                                        Text {
+                                            text: modelData.emotion
+                                                ? modelData.context + " · " + modelData.emotion
+                                                : modelData.context
+                                            width: parent.width
+                                            font.pixelSize: ThemeManager.selectedTheme.typography.small
+                                            font.family: ThemeManager.selectedTheme.typography.bodyFont
+                                            color: modelData.warning
+                                                ? ThemeManager.selectedTheme.colors.error
+                                                : ThemeManager.selectedTheme.colors.primary
+                                            horizontalAlignment: Text.AlignRight
+                                        }
+
+                                        Text {
+                                            text: modelData.text
+                                            width: parent.width
+                                            wrapMode: Text.Wrap
+                                            font.pixelSize: ThemeManager.selectedTheme.typography.baseFontSize
+                                            font.family: ThemeManager.selectedTheme.typography.bodyFont
+                                            color: ThemeManager.selectedTheme.colors.onSurface
+                                            horizontalAlignment: Text.AlignRight
+                                            lineHeight: 1.2
+                                        }
+                                    }
+                                }
+
+                                ScrollBar.vertical: ScrollBar {
+                                    policy: ScrollBar.AsNeeded
+                                    width: ThemeManager.selectedTheme.dimensions.scrollbarWidth
+                                    background: Rectangle {
+                                        color: "transparent"
+                                        radius: ThemeManager.selectedTheme.dimensions.shapeExtraSmall
+                                    }
+                                    contentItem: Rectangle {
+                                        color: ThemeManager.selectedTheme.colors.onSurfaceVariant
+                                        radius: ThemeManager.selectedTheme.dimensions.shapeExtraSmall
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Text {
+            visible: root.activeTab === "ai" && root.aiCategories.length === 0
+            anchors.centerIn: aiFlickable
+            width: aiFlickable.width - 80
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            text: SystemService.systemActionResponsesReady
+                ? "لا توجد ردود محفوظة"
+                : "جارٍ تحميل ردود النظام..."
+            font.pixelSize: ThemeManager.selectedTheme.typography.heading3Size
+            font.family: ThemeManager.selectedTheme.typography.bodyFont
+            color: ThemeManager.selectedTheme.colors.onSurfaceVariant
         }
 
         // شريط التمرير الرئيسي

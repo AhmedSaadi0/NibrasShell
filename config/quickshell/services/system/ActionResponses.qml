@@ -2,6 +2,7 @@
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 
 import "root:/config"
 import "root:/services"
@@ -12,42 +13,73 @@ QtObject {
     property var systemActionResponses: ({})
     property bool systemActionResponsesReady: false
 
-    property var _responseRotationState: ({
-            charging: 0,
-            discharging: 0,
-            cpu_alerts: 0,
-            ram_alerts: 0,
-            temp_alerts: 0
+    property var _responseRotationState: ({})
+    property var _fallbackRotationState: ({})
+    property bool _fetchInFlight: false
+    property bool _fetchedThisSession: false
+    property int _retryCount: 0
+
+    readonly property string _cachePath: App.cacheFolderPath + "/system_actions.json"
+
+    readonly property var _fallbackLines: ({
+            cpu_alerts: [
+                qsTr("CPU is working harder than usual."),
+                qsTr("The processor is earning its keep."),
+                qsTr("High CPU load — something is busy.")
+            ],
+            ram_alerts: [
+                qsTr("Memory usage is climbing."),
+                qsTr("Something is holding on to a lot of memory."),
+                qsTr("RAM is under pressure right now.")
+            ],
+            temp_alerts: [
+                qsTr("The hardware is running warm."),
+                qsTr("Temperatures are above the usual range."),
+                qsTr("The fans have their work cut out.")
+            ]
         })
 
-    readonly property var _responseKeyAliases: ({
-            charge: "charging",
-            charging: "charging",
-            discharge: "discharging",
-            discharging: "discharging",
-            cpuAlert: "cpu_alerts",
-            cpuAlerts: "cpu_alerts",
-            cpu_alerts: "cpu_alerts",
-            ramAlert: "ram_alerts",
-            ramAlerts: "ram_alerts",
-            ram_alerts: "ram_alerts",
-            tempAlert: "temp_alerts",
-            tempAlerts: "temp_alerts",
-            temp_alerts: "temp_alerts"
-        })
-
-    function _normalizeResponseKey(key) {
-        return root._responseKeyAliases[key] || key;
+    function _identity() {
+        return {
+            persona: App.systemReactionPersona || "",
+            language: App.aiPreferredLanguage || "",
+            model: App.systemAiModel || "",
+            // Bump this when the prompt/schema changes to invalidate old caches.
+            // v6: battery save warnings + preview (retry).
+            generation: 6
+        };
     }
 
-    function _nextArrayResponse(key, fallbackText, fallbackEmotion) {
+    function _isUsable(data) {
+        if (!data || typeof data !== "object" || Array.isArray(data))
+            return false;
+
+        const keys = ["cpu_alerts", "ram_alerts", "temp_alerts", "cpu_alerts_sustained", "ram_alerts_sustained", "temp_alerts_sustained"];
+        for (let i = 0; i < keys.length; i++) {
+            const arr = data[keys[i]];
+            if (!Array.isArray(arr) || arr.length < 10)
+                return false;
+        }
+        return true;
+    }
+
+    function _fallbackKey(key) {
+        return String(key).replace(/_sustained$/, "");
+    }
+
+    function _nextArrayResponse(key, fallbackText, fallbackEmotion, forcedIndex = -1) {
         const responses = root.systemActionResponses;
-        const responseKey = root._normalizeResponseKey(key);
-        const arr = responses[responseKey];
+        const arr = responses ? responses[key] : null;
+
         if (arr && Array.isArray(arr) && arr.length > 0) {
-            const idx = root._responseRotationState[responseKey] || 0;
+            const forced = typeof forcedIndex === "number"
+                && forcedIndex >= 0
+                && Math.floor(forcedIndex) === forcedIndex;
+            const idx = forced ? forcedIndex : (root._responseRotationState[key] || 0);
             const result = arr[idx % arr.length];
-            root._responseRotationState[responseKey] = (idx + 1) % arr.length;
+
+            if (!forced)
+                root._responseRotationState[key] = (idx + 1) % arr.length;
 
             if (result && result.text)
                 return {
@@ -56,36 +88,125 @@ QtObject {
                 };
         }
 
+        const fallbackKey = root._fallbackKey(key);
+        const fallbacks = root._fallbackLines[fallbackKey];
+        if (fallbacks && fallbacks.length > 0) {
+            const idx = root._fallbackRotationState[fallbackKey] || 0;
+            const text = fallbacks[idx % fallbacks.length];
+            root._fallbackRotationState[fallbackKey] = (idx + 1) % fallbacks.length;
+            return {
+                text: text,
+                emotion: fallbackEmotion || "thinking"
+            };
+        }
+
         return {
             text: fallbackText,
             emotion: fallbackEmotion || "thinking"
         };
     }
 
-    function fetchSystemActionMessages() {
-        if (root.systemActionResponsesReady && Object.keys(root.systemActionResponses).length > 0)
+    function _loadCache() {
+        if (root._isUsable(root.systemActionResponses))
             return;
 
+        const raw = cacheFile.text();
+        if (!raw || raw.trim() === "")
+            return;
+
+        try {
+            const cached = JSON.parse(raw);
+            if (!cached || typeof cached !== "object" || !cached.data)
+                return;
+
+            const cachedIdentity = cached.identity || {};
+            const currentIdentity = root._identity();
+            if (cachedIdentity.persona !== currentIdentity.persona
+                    || cachedIdentity.language !== currentIdentity.language
+                    || cachedIdentity.model !== currentIdentity.model) {
+                console.info("[ActionResponses] Cache ignored: persona/language/model changed.");
+                return;
+            }
+
+            if (cachedIdentity.generation !== currentIdentity.generation)
+                console.info("[ActionResponses] Stale cache generation; using it as a bridge.");
+
+            if (!root._isUsable(cached.data)) {
+                console.warn("[ActionResponses] Cache ignored: invalid data.");
+                return;
+            }
+
+            root.systemActionResponses = cached.data;
+            root.systemActionResponsesReady = true;
+            console.info("[ActionResponses] Loaded responses from cache.");
+        } catch (e) {
+            console.warn("[ActionResponses] Cache parse failed:", e);
+        }
+    }
+
+    function _saveCache() {
+        if (!root._isUsable(root.systemActionResponses))
+            return;
+
+        cacheFile.setText(JSON.stringify({
+            identity: root._identity(),
+            data: root.systemActionResponses
+        }, null, 2));
+    }
+
+    function fetchSystemActionMessages() {
+        if (root._fetchInFlight || root._fetchedThisSession)
+            return;
+
+        root._fetchInFlight = true;
         console.info("[ActionResponses] Fetching system action responses from AI...");
         const extraArgs = ["--message", "Generate system action responses"];
         AiService.sendRequest(App.scripts.python.callSystemActionAi, extraArgs, function (data) {
-            if (data && typeof data === 'object') {
+            root._fetchInFlight = false;
+            root._fetchedThisSession = true;
+
+            if (root._isUsable(data)) {
                 root.systemActionResponses = data;
+                root.systemActionResponsesReady = true;
+                root._retryCount = 0;
+                retryTimer.stop();
+                root._saveCache();
                 console.info("[ActionResponses] System action responses loaded successfully.");
             } else {
-                console.warn("[ActionResponses] Received invalid data for system actions.");
+                root.systemActionResponsesReady = root._isUsable(root.systemActionResponses);
+                console.warn("[ActionResponses] Invalid response; keeping cache/fallbacks.");
+                root._retryIfNeeded();
             }
-            root.systemActionResponsesReady = true;
         }, function (errorMessage) {
+            root._fetchInFlight = false;
+            root._fetchedThisSession = true;
+            root.systemActionResponsesReady = root._isUsable(root.systemActionResponses);
             console.error("[ActionResponses] Failed to load system action responses:", errorMessage);
-            root.systemActionResponsesReady = true;
+            root._retryIfNeeded();
         }, "SystemActions", 0);
     }
 
+    function _retryIfNeeded() {
+        if (root._retryCount >= 1)
+            return;
+        root._retryCount += 1;
+        retryTimer.start();
+    }
+
     function retrySystemActionMessages() {
-        root.systemActionResponsesReady = false;
-        root.systemActionResponses = ({});
+        retryTimer.stop();
+        root._fetchedThisSession = false;
+        root._retryCount = 0;
         root.fetchSystemActionMessages();
+    }
+
+    property Timer retryTimer: Timer {
+        interval: 20000
+        repeat: false
+        onTriggered: {
+            root._fetchedThisSession = false;
+            root.fetchSystemActionMessages();
+        }
     }
 
     property Timer _fetchTimer: Timer {
@@ -94,4 +215,28 @@ QtObject {
         repeat: false
         onTriggered: root.fetchSystemActionMessages()
     }
+
+    property Connections _settingsConnections: Connections {
+        target: App.config
+        function onSettingsLoaded() {
+            root._loadCache();
+        }
+    }
+
+    property Timer _cacheRetryTimer: Timer {
+        interval: 3000
+        running: true
+        repeat: false
+        onTriggered: root._loadCache()
+    }
+
+    property var cacheFile: FileView {
+        path: root._cachePath
+        watchChanges: false
+        onLoaded: root._loadCache()
+        onSaved: console.info("[ActionResponses] Cache saved.")
+        onSaveFailed: error => console.error("[ActionResponses] Cache save failed:", error)
+    }
+
+    Component.onCompleted: cacheFile.reload()
 }
