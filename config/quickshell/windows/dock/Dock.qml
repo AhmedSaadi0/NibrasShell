@@ -16,7 +16,9 @@ import "root:/services"
 PanelWindow {
     id: root
 
-    visible: App.showDock && modelData.name === Hyprland.focusedMonitor.name
+    readonly property bool isFocusedMonitor: !!root.screen && !!Hyprland.focusedMonitor && root.screen.name === Hyprland.focusedMonitor.name
+
+    visible: App.showDock
     color: "transparent"
     focusable: root.anyMenuOpen
     exclusionMode: ExclusionMode.Ignore
@@ -45,9 +47,25 @@ PanelWindow {
     property bool isBottomLauncherOpen: false
     property bool isLeftMenuOpen: false
 
-    readonly property bool shouldDockBeRevealed: !hasAppsOnWorkspace || root.mouseHovered || root.anyMenuOpen || root.isBottomLauncherOpen
+    readonly property bool shouldDockBeRevealed: root.isFocusedMonitor && (!hasAppsOnWorkspace || root.mouseHovered || root.anyMenuOpen || root.isBottomLauncherOpen)
 
     property bool effectiveHasApps: false
+
+    onIsFocusedMonitorChanged: {
+        if (!root.isFocusedMonitor) {
+            hideDebounceTimer.stop();
+            if (root.currentOpenPopup) {
+                root.currentOpenPopup.close();
+                root.currentOpenPopup = null;
+            }
+            root.mouseHovered = false;
+            root.anyDockTooltipVisible = false;
+            root.anyMenuOpen = false;
+        } else {
+            root.effectiveHasApps = root.hasAppsOnWorkspace;
+            Qt.callLater(() => EventBus.emit(Events.DOCK_WIDTH_CHANGED, dockContainer.width));
+        }
+    }
 
     // Request icon resolution from IconService when dock items change
     onDockItemsChanged: _requestDockIcons()
@@ -79,7 +97,12 @@ PanelWindow {
         target: root
         function onHasAppsOnWorkspaceChanged() {
             if (root.hasAppsOnWorkspace) {
-                colorTransitionTimer.restart();
+                if (!root.shouldDockBeRevealed) {
+                    colorTransitionTimer.stop();
+                    root.effectiveHasApps = true;
+                } else {
+                    colorTransitionTimer.restart();
+                }
             } else {
                 colorTransitionTimer.stop();
                 root.effectiveHasApps = false;
@@ -122,6 +145,7 @@ PanelWindow {
     }
 
     Component.onCompleted: {
+        root.effectiveHasApps = root.hasAppsOnWorkspace;
         _rebuildRunningApps();
         EventBus.on(Events.BOTTOM_LAUNCHER_OPENED, () => {
             root.isBottomLauncherOpen = true;
@@ -145,7 +169,11 @@ PanelWindow {
     // تنظيف صريح عند تدمير النافذة (فصل الشاشة) لمنع المستمعات القديمة من إطلاق أخطاء
     Component.onDestruction: EventBus.clearOwner(root)
 
-    mask: (anyMenuOpen || anyDockTooltipVisible) ? null : dockMaskRegion
+    mask: root.isFocusedMonitor ? ((root.anyMenuOpen || root.anyDockTooltipVisible) ? null : dockMaskRegion) : emptyMask
+
+    Region {
+        id: emptyMask
+    }
 
     Region {
         id: dockMaskRegion
@@ -184,6 +212,10 @@ PanelWindow {
     HoverHandler {
         id: globalWindowTracker
         onHoveredChanged: {
+            if (!root.isFocusedMonitor) {
+                root.mouseHovered = false;
+                return;
+            }
             if (hovered) {
                 hideDebounceTimer.stop();
                 root.mouseHovered = true;
@@ -324,7 +356,7 @@ PanelWindow {
 
     MouseArea {
         anchors.fill: parent
-        visible: root.anyMenuOpen
+        visible: root.isFocusedMonitor && root.anyMenuOpen
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         focus: true
         Keys.onEscapePressed: {
@@ -354,9 +386,12 @@ PanelWindow {
 
         y: shouldDockBeRevealed ? (root.height - height - 12) : (root.height + 20)
         width: dockRow.childrenRect.width + 24
-        onWidthChanged: EventBus.emit(Events.DOCK_WIDTH_CHANGED, width)
+        onWidthChanged: {
+            if (root.isFocusedMonitor)
+                EventBus.emit(Events.DOCK_WIDTH_CHANGED, width);
+        }
         height: App.dockIconSize + 32
-        visible: true
+        visible: shouldDockBeRevealed || y < root.height
 
         Behavior on y {
             NumberAnimation {

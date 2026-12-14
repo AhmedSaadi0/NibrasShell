@@ -72,34 +72,34 @@ PanelWindow {
     property var aiCategories: []
     property int aiResponseCount: 0
 
-    // دالة لتحويل modmask إلى اسم مفهوم
+    // Convert modmask to a readable name
     // TODO: -> make sure to cover all modmask
     function getModmaskName(modmask) {
         switch (modmask) {
         case 0:
-            return "No Modifier";
+            return qsTr("No Modifier");
         case 1:
-            return "Shift";
+            return qsTr("Shift");
         case 4:
-            return "Ctrl";
+            return qsTr("Ctrl");
         case 8:
-            return "Alt";
+            return qsTr("Alt");
         case 64:
-            return "Super";
+            return qsTr("Super");
         case 65:
-            return "Super + Shift";
+            return qsTr("Super + Shift");
         case 68:
-            return "Super + Ctrl";
+            return qsTr("Super + Ctrl");
         case 72:
-            return "Super + Alt";
+            return qsTr("Super + Alt");
         case 9:
-            return "Ctrl + Alt";
+            return qsTr("Ctrl + Alt");
         default:
-            return "Modifier " + modmask;
+            return qsTr("Modifier %1").arg(modmask);
         }
     }
 
-    // دالة لتحويل modmask إلى لون مميز باستخدام ألوان الثيم
+    // Map modmask to a distinct color using theme colors
     function getModmaskColor(modmask) {
         var theme = ThemeManager.selectedTheme;
         switch (modmask) {
@@ -138,7 +138,7 @@ PanelWindow {
         }
     }
 
-    // تجميع البيانات (يُحسب مرة واحدة عند تغيير binds)
+    // Group data (computed whenever binds change)
     property var categorizedShortcuts: []
 
     function rebuildCategories() {
@@ -171,37 +171,37 @@ PanelWindow {
 
     function formatLabel(formatId) {
         switch (formatId) {
-        case "observation": return "ملاحظة";
-        case "question": return "سؤال";
-        case "fake_log": return "سجل";
-        case "confession": return "اعتراف";
-        case "comparison": return "مقارنة";
-        case "verdict": return "حكم";
-        case "understatement": return "تهوين";
-        case "dialogue": return "حوار";
-        case "one_liner": return "سطر واحد";
-        case "diagnosis": return "تشخيص";
-        case "patience": return "صبر";
-        case "countdown": return "عد تنازلي";
-        case "escalation": return "تصاعد";
-        case "bargaining": return "مساومة";
-        case "resignation": return "استسلام";
-        case "sarcasm": return "سخرية";
-        case "concern": return "قلق";
-        case "overheard": return "سماع";
+        case "observation": return qsTr("Observation");
+        case "question": return qsTr("Question");
+        case "fake_log": return qsTr("Log");
+        case "confession": return qsTr("Confession");
+        case "comparison": return qsTr("Comparison");
+        case "verdict": return qsTr("Verdict");
+        case "understatement": return qsTr("Understatement");
+        case "dialogue": return qsTr("Dialogue");
+        case "one_liner": return qsTr("One-liner");
+        case "diagnosis": return qsTr("Diagnosis");
+        case "patience": return qsTr("Patience");
+        case "countdown": return qsTr("Countdown");
+        case "escalation": return qsTr("Escalation");
+        case "bargaining": return qsTr("Bargaining");
+        case "resignation": return qsTr("Resignation");
+        case "sarcasm": return qsTr("Sarcasm");
+        case "concern": return qsTr("Concern");
+        case "overheard": return qsTr("Overheard");
         default: return formatId || "-";
         }
     }
 
     function singleLabel(key) {
         switch (key) {
-        case "shutdown": return "إغلاق";
-        case "reboot": return "إعادة تشغيل";
-        case "suspend": return "تعليق";
-        case "logout": return "تسجيل خروج";
-        case "power_performance": return "وضع الأداء";
-        case "power_balanced": return "الوضع المتوازن";
-        case "power_powersaver": return "توفير الطاقة";
+        case "shutdown": return qsTr("Shut Down");
+        case "reboot": return qsTr("Restart");
+        case "suspend": return qsTr("Suspend");
+        case "logout": return qsTr("Log Out");
+        case "power_performance": return qsTr("Performance Mode");
+        case "power_balanced": return qsTr("Balanced Mode");
+        case "power_powersaver": return qsTr("Power Saver");
         default: return key;
         }
     }
@@ -238,7 +238,7 @@ PanelWindow {
         });
         if (entries.length > 0) {
             result.push({
-                label: "أوامر النظام",
+                label: qsTr("System Actions"),
                 accent: colors.primary,
                 headerText: colors.onPrimary,
                 responses: entries
@@ -255,14 +255,14 @@ PanelWindow {
                     index: -1,
                     text: item.text,
                     emotion: item.emotion || "",
-                    context: level + "%" + ((level === 15 || level === 8 || level === 3) ? " · تحذير حفظ" : ""),
+                    context: level + "%" + ((level === 15 || level === 8 || level === 3) ? " · " + qsTr("Save warning") : ""),
                     warning: level === 15 || level === 8 || level === 3
                 });
             }
         });
         if (entries.length > 0) {
             result.push({
-                label: "البطارية",
+                label: qsTr("Battery"),
                 accent: colors.secondary,
                 headerText: colors.onSecondary,
                 responses: entries
@@ -270,14 +270,14 @@ PanelWindow {
         }
 
         const arrayGroups = [
-            { label: "الشحن", key: "charging", accent: colors.tertiary, headerText: colors.onTertiary },
-            { label: "فصل الشاحن", key: "discharging", accent: colors.primaryContainer, headerText: colors.onPrimaryContainer },
-            { label: "المعالج — التحذير الأولي", key: "cpu_alerts", accent: colors.primary, headerText: colors.onPrimary },
-            { label: "المعالج — الاستمرار", key: "cpu_alerts_sustained", accent: Qt.darker(colors.primary, 1.15), headerText: colors.onPrimary },
-            { label: "الذاكرة — التحذير الأولي", key: "ram_alerts", accent: colors.secondary, headerText: colors.onSecondary },
-            { label: "الذاكرة — الاستمرار", key: "ram_alerts_sustained", accent: Qt.darker(colors.secondary, 1.15), headerText: colors.onSecondary },
-            { label: "الحرارة — التحذير الأولي", key: "temp_alerts", accent: colors.error, headerText: colors.onError },
-            { label: "الحرارة — الاستمرار", key: "temp_alerts_sustained", accent: Qt.darker(colors.error, 1.15), headerText: colors.onError }
+            { label: qsTr("Charging"), key: "charging", accent: colors.tertiary, headerText: colors.onTertiary },
+            { label: qsTr("Discharging"), key: "discharging", accent: colors.primaryContainer, headerText: colors.onPrimaryContainer },
+            { label: qsTr("CPU — Early Warning"), key: "cpu_alerts", accent: colors.primary, headerText: colors.onPrimary },
+            { label: qsTr("CPU — Sustained"), key: "cpu_alerts_sustained", accent: Qt.darker(colors.primary, 1.15), headerText: colors.onPrimary },
+            { label: qsTr("RAM — Early Warning"), key: "ram_alerts", accent: colors.secondary, headerText: colors.onSecondary },
+            { label: qsTr("RAM — Sustained"), key: "ram_alerts_sustained", accent: Qt.darker(colors.secondary, 1.15), headerText: colors.onSecondary },
+            { label: qsTr("Temperature — Early Warning"), key: "temp_alerts", accent: colors.error, headerText: colors.onError },
+            { label: qsTr("Temperature — Sustained"), key: "temp_alerts_sustained", accent: Qt.darker(colors.error, 1.15), headerText: colors.onError }
         ];
 
         arrayGroups.forEach(group => {
@@ -343,11 +343,11 @@ PanelWindow {
             normalBackground: "transparent"
             hoveredBackground: ThemeManager.selectedTheme.colors.error.alpha(0.5)
             onClicked: root.visible = false
-            z: 100 // ليكون فوق كل شيء
+            z: 100 // Keep above everything else
             font: ThemeManager.selectedTheme.typography.iconFont
         }
 
-        // تأثير خلفية
+        // Background effect
         Rectangle {
             anchors.fill: parent
             opacity: 0.03
@@ -363,10 +363,10 @@ PanelWindow {
             }
         }
 
-        // العنوان الرئيسي
+        // Main title
         Text {
             id: title
-            text: "🎯 Hyprland Shortcuts Cheat Sheet"
+            text: qsTr("🎯 Hyprland Shortcuts Cheat Sheet")
             font.pixelSize: ThemeManager.selectedTheme.typography.heading1Size
             font.family: ThemeManager.selectedTheme.typography.bodyFont
             font.bold: true
@@ -378,12 +378,12 @@ PanelWindow {
             }
         }
 
-        // إحصائيات
+        // Statistics
         Text {
             id: stats
             text: root.activeTab === "shortcuts"
-                ? "📊 " + hyprBinds.filter(bind => bind.has_description).length + " shortcuts available • " + categorizedShortcuts.length + " modifier groups"
-                : "🤖 " + root.aiResponseCount + " ردًا • " + root.aiCategories.length + " مجموعات"
+                ? qsTr("📊 %1 shortcuts available • %2 modifier groups").arg(hyprBinds.filter(bind => bind.has_description).length).arg(categorizedShortcuts.length)
+                : qsTr("🤖 %1 responses • %2 groups").arg(root.aiResponseCount).arg(root.aiCategories.length)
             font.pixelSize: ThemeManager.selectedTheme.typography.small
             font.family: ThemeManager.selectedTheme.typography.bodyFont
             color: ThemeManager.selectedTheme.colors.onSurfaceVariant
@@ -417,7 +417,7 @@ PanelWindow {
 
                 Text {
                     anchors.centerIn: parent
-                    text: "⌨️ اختصارات Hyprland"
+                    text: qsTr("⌨️ Hyprland Shortcuts")
                     font.pixelSize: ThemeManager.selectedTheme.typography.baseFontSize
                     font.family: ThemeManager.selectedTheme.typography.bodyFont
                     font.bold: true
@@ -447,7 +447,7 @@ PanelWindow {
 
                 Text {
                     anchors.centerIn: parent
-                    text: "🤖 ردود النظام"
+                    text: qsTr("🤖 System Responses")
                     font.pixelSize: ThemeManager.selectedTheme.typography.baseFontSize
                     font.family: ThemeManager.selectedTheme.typography.bodyFont
                     font.bold: true
@@ -464,7 +464,7 @@ PanelWindow {
             }
         }
 
-        // الشبكة الرئيسية
+        // Main grid
         Flickable {
             id: mainFlickable
             visible: root.activeTab === "shortcuts"
@@ -505,14 +505,14 @@ PanelWindow {
                             anchors.centerIn: parent
                             spacing: ThemeManager.selectedTheme.dimensions.spacingLarge
 
-                            // رأس القسم
+                            // Section header
                             Rectangle {
                                 width: parent.width
                                 height: 55
                                 color: modelData.color
                                 radius: ThemeManager.selectedTheme.dimensions.elementRadius
 
-                                // تأثير تدرج لرأس القسم
+                                // Gradient effect for section header
                                 gradient: Gradient {
                                     GradientStop {
                                         position: 0.0
@@ -534,7 +534,7 @@ PanelWindow {
                                 }
 
                                 Text {
-                                    text: modelData.shortcuts.length + " shortcuts"
+                                    text: qsTr("%1 shortcuts").arg(modelData.shortcuts.length)
                                     font.pixelSize: ThemeManager.selectedTheme.typography.small
                                     font.family: ThemeManager.selectedTheme.typography.bodyFont
                                     color: getModmaskTextColor(modelData.modmask)
@@ -546,7 +546,7 @@ PanelWindow {
                                 }
                             }
 
-                            // قائمة الاختصارات مع تمرير داخلي
+                            // Shortcuts list with inner scrolling
                             ListView {
                                 id: shortcutsListView
                                 width: parent.width
@@ -625,7 +625,7 @@ PanelWindow {
                                     }
                                 }
 
-                                // شريط التمرير الداخلي للقائمة
+                                // Inner scrollbar for the list
                                 ScrollBar.vertical: ScrollBar {
                                     policy: ScrollBar.AsNeeded
                                     width: ThemeManager.selectedTheme.dimensions.scrollbarWidth
@@ -710,7 +710,7 @@ PanelWindow {
                                 }
 
                                 Text {
-                                    text: modelData.responses.length + " ردًا"
+                                    text: qsTr("%1 responses").arg(modelData.responses.length)
                                     font.pixelSize: ThemeManager.selectedTheme.typography.small
                                     font.family: ThemeManager.selectedTheme.typography.bodyFont
                                     color: modelData.headerText
@@ -799,23 +799,23 @@ PanelWindow {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             text: SystemService.systemActionResponsesReady
-                ? "لا توجد ردود محفوظة"
-                : "جارٍ تحميل ردود النظام..."
+                ? qsTr("No saved responses")
+                : qsTr("Loading system responses...")
             font.pixelSize: ThemeManager.selectedTheme.typography.heading3Size
             font.family: ThemeManager.selectedTheme.typography.bodyFont
             color: ThemeManager.selectedTheme.colors.onSurfaceVariant
         }
 
-        // شريط التمرير الرئيسي
+        // Main scrollbar
 
     }
 
-    // دالة لتنسيق المفتاح بشكل جميل
+    // Format the key label nicely
     function formatKey(bindData) {
         var key = bindData.key;
         var modmask = bindData.modmask;
 
-        // تنسيق المفاتيح الخاصة
+        // Format special keys
         if (key.includes("XF86")) {
             key = key.replace("XF86", "").replace(/([A-Z])/g, ' $1').trim();
         }
@@ -823,24 +823,24 @@ PanelWindow {
             key = key.replace("mouse:", "Mouse ");
         }
         if (key === "mouse_down")
-            key = "Mouse Wheel Down";
+            key = qsTr("Mouse Wheel Down");
         if (key === "mouse_up")
-            key = "Mouse Wheel Up";
+            key = qsTr("Mouse Wheel Up");
         if (key === "mouse:272")
-            key = "Mouse Left";
+            key = qsTr("Mouse Left");
         if (key === "mouse:273")
-            key = "Mouse Right";
+            key = qsTr("Mouse Right");
 
-        // إضافة الموديفايرز
+        // Append modifiers
         var modifiers = [];
         if (modmask & 1)
-            modifiers.push("Shift");
+            modifiers.push(qsTr("Shift"));
         if (modmask & 4)
-            modifiers.push("Ctrl");
+            modifiers.push(qsTr("Ctrl"));
         if (modmask & 8)
-            modifiers.push("Alt");
+            modifiers.push(qsTr("Alt"));
         if (modmask & 64)
-            modifiers.push("Super");
+            modifiers.push(qsTr("Super"));
 
         if (modifiers.length > 0) {
             return "🔹 " + modifiers.join(" + ") + " + " + key;

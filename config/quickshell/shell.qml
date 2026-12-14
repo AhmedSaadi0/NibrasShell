@@ -56,8 +56,11 @@ ShellRoot {
         target: Hyprland
 
         function onRawEvent(event) {
-            if (event.name === "openwindow") {
+            if (event.name === "openwindow" || event.name === "closewindow" || event.name === "movewindow" || event.name === "movewindowv2") {
                 Hyprland.refreshToplevels();
+            } else if (event.name === "focusedmon" || event.name === "moveworkspacev2") {
+                Hyprland.refreshMonitors();
+                Hyprland.refreshWorkspaces();
             }
         }
     }
