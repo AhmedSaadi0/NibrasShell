@@ -10,7 +10,6 @@ from config import GREEN, NC, PROJECT_ROOT, RED, YELLOW
 from .i18n import msg
 from .utils import (
     detect_distro,
-    is_arch_based,
     run_command,
     run_command_verbose,
 )

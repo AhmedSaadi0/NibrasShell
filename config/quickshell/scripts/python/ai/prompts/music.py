@@ -4,7 +4,6 @@ Music master prompt: mood-aware music expert with safe recommendation logic.
 
 from ._base import EMOTION_LIST, LANGUAGE_RULE, MAX_WORDS_RULE, NO_PREAMBLE, PERSONA
 
-
 COMMENT_LENGTH_RULE = (
     "Hard cap: max 140 characters / max 15 words. "
     "The capsule shows it on a single line - never exceed this limit."

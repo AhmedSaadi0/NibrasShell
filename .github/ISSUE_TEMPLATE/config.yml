@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://nibras-shell.ahmedsaadi0.workers.dev/docs.html
+    about: Installation guides, features and troubleshooting.
+  - name: Discord Community
+    url: https://discord.gg/EUcGgRGhrs
+    about: Ask questions and get support from the community.

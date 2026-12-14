@@ -11,7 +11,6 @@ from ._base import (
 )
 from ._few_shots import WEATHER_EXAMPLE
 
-
 _ICON_REFERENCE = "\n".join(
     f"  - {name}: `{codepoint}`" for name, codepoint in WEATHER_ICONS.items()
 )

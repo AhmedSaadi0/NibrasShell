@@ -1,0 +1,5 @@
+target-version = "py313"
+exclude = ["archive", "**/graphify-out", "**/__pycache__"]
+
+[lint]
+select = ["E4", "E9", "F", "I"]

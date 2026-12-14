@@ -1,16 +1,17 @@
-import sys
-import os
 import json
+import os
+import sys
+
 
 def get_qt_styles():
     styles = []
 
     # Try PyQt6 first with proper QApplication initialization
     try:
-        from PyQt6.QtWidgets import QApplication, QStyleFactory
         from PyQt6.QtCore import QCoreApplication
+        from PyQt6.QtWidgets import QApplication, QStyleFactory
         # Use offscreen platform to avoid needing a display server
-        app = QApplication(["", "-platform", "offscreen"])
+        _app = QApplication(["", "-platform", "offscreen"])
         # Add common plugin paths
         plugin_paths = [
             "/usr/lib/qt6/plugins",
@@ -28,9 +29,9 @@ def get_qt_styles():
 
     # Try PySide6 as fallback
     try:
-        from PySide6.QtWidgets import QApplication, QStyleFactory
         from PySide6.QtCore import QCoreApplication
-        app = QApplication(["", "-platform", "offscreen"])
+        from PySide6.QtWidgets import QApplication, QStyleFactory
+        _app = QApplication(["", "-platform", "offscreen"])
         plugin_paths = [
             "/usr/lib/qt6/plugins",
             "/usr/lib64/qt6/plugins",
