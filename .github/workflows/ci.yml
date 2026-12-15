@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: python -m pip install --upgrade pip pytest
+      - run: 'python -m pip install --only-binary :all: pytest==9.2.0'
       - run: pytest tests -q
       - run: pytest config/quickshell/tests -q
       - run: pytest config/quickshell/scripts/python/tests -q
@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: python -m pip install ruff==0.17.6
+      - run: 'python -m pip install --only-binary :all: ruff==0.17.6'
       - run: ruff check .
 
   shell:
