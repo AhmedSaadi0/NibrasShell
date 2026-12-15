@@ -76,4 +76,6 @@ jobs:
           git config --global --add safe.directory '*'
       - uses: actions/checkout@v4
       - name: Check QML syntax
-        run: git ls-files -z '*.qml' | xargs -0 -n1 qmlformat --ignore-settings > /dev/null
+        run: |
+          export PATH="/usr/lib/qt6/bin:$PATH"
+          git ls-files -z '*.qml' | xargs -0 -n1 qmlformat --ignore-settings > /dev/null
