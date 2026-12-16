@@ -13,66 +13,82 @@ import "root:/config/EventNames.js" as Events
 PanelWindow {
     id: root
 
-    property bool isShown: false
+    readonly property bool isShown: BottomLauncherState.isShown
+    readonly property bool hasContent: isShown && !!root.screen && BottomLauncherState.targetScreenName === root.screen.name
+    property bool closeResetPending: false
     property real dockWidth: App.bottomLauncherWidth
     readonly property int dockHeight: App.dockIconSize + 32
+    readonly property int slideDistance: 600 + dockHeight
+    readonly property int panelHeight: slideDistance - 10
+    readonly property int panelWidth: Math.max(root.dockWidth, App.bottomLauncherWidth)
+    readonly property int launcherBottomMargin: (App.hasWindowsOnWorkspace ? 0 : 12) + 12 + dockHeight
 
     color: "transparent"
     visible: false
-    focusable: true
+    focusable: root.hasContent
 
     exclusionMode: ExclusionMode.Ignore
 
     anchors {
+        top: true
         bottom: true
         left: true
         right: true
     }
 
-    implicitHeight: 600 + dockHeight
+    mask: root.isShown ? null : emptyMaskRegion
 
-    mask: Region {
-        item: contentContainer
-    }
-
-    margins {
-        bottom: (App.hasWindowsOnWorkspace ? 0 : 12) + 12 + dockHeight
-    }
-
-    NibrasShellShortcut {
-        id: toggleLauncherShortcut
-        name: "toggleBottomLauncher"
-        onPressed: root.toggle()
+    Region {
+        id: emptyMaskRegion
     }
 
     function toggle() {
-        isShown = !isShown;
+        BottomLauncherState.toggle();
     }
 
     function show() {
-        isShown = true;
+        BottomLauncherState.show();
     }
 
     function hide() {
-        isShown = false;
+        BottomLauncherState.hide();
     }
 
     onIsShownChanged: {
         if (isShown) {
-            EventBus.emit(Events.BOTTOM_LAUNCHER_OPENED);
-            if (root.visible && contentContainer.opacity > 0) {
-                contentContainer.state = "visible";
+            hideResetTimer.stop();
+            if (closeResetPending) {
+                launcherContent.baseLauncher.resetState();
+                closeResetPending = false;
+            }
+            launcherContent.resetInputMode();
+
+            const showContent = isShown && !!root.screen && BottomLauncherState.targetScreenName === root.screen.name;
+            if (!showContent) {
+                contentContainer.state = "hidden";
+                contentContainer.opacity = 0;
+                root.visible = true;
                 return;
             }
 
-            contentContainer.y = root.height;
+            if (root.visible && contentContainer.opacity > 0) {
+                contentContainer.state = "visible";
+                launcherContent.baseLauncher.ensureCommandSelection();
+                launcherContent.baseLauncher.ensureAppSelection();
+                Qt.callLater(launcherContent.baseLauncher.doGainFocus);
+                return;
+            }
+
+            contentContainer.y = root.slideDistance;
             contentContainer.opacity = 0;
 
             root.visible = true;
             startOpenAnimTimer.restart();
         } else {
-            EventBus.emit(Events.BOTTOM_LAUNCHER_CLOSED);
             startOpenAnimTimer.stop();
+            launcherContent.closeContextMenu();
+            closeResetPending = true;
+            hideResetTimer.restart();
             contentContainer.state = "hidden";
         }
     }
@@ -88,116 +104,153 @@ PanelWindow {
         interval: 0
         repeat: false
         onTriggered: {
-            if (root.isShown) {
+            if (root.isShown && root.hasContent) {
                 contentContainer.state = "visible";
+                launcherContent.baseLauncher.ensureCommandSelection();
+                launcherContent.baseLauncher.ensureAppSelection();
                 launcherContent.baseLauncher.doGainFocus();
             }
         }
     }
 
-    MouseArea {
-        anchors.fill: parent
-        onClicked: root.hide()
-        z: -1
+    Timer {
+        id: hideResetTimer
+        interval: 210
+        repeat: false
+        onTriggered: {
+            if (!root.isShown) {
+                launcherContent.baseLauncher.resetState();
+                root.closeResetPending = false;
+                root.visible = false;
+            }
+        }
     }
 
-    Rectangle {
-        id: contentContainer
+    MouseArea {
+        id: backgroundClickArea
+        anchors.fill: parent
+        enabled: root.isShown
+        z: -1
+        onClicked: mouse => {
+            if (root.hasContent) {
+                const p = contentContainer.mapFromItem(backgroundClickArea, mouse.x, mouse.y);
+                if (p.x >= 0 && p.x <= contentContainer.width && p.y >= 0 && p.y <= contentContainer.height)
+                    return;
+            }
+            root.hide();
+        }
+    }
 
-        width: Math.max(root.dockWidth, App.bottomLauncherWidth)
-        height: parent.height - 10
-
+    Item {
+        id: panelHolder
+        width: root.panelWidth
+        height: Math.min(root.panelHeight, Math.max(0, root.height - root.launcherBottomMargin - 10))
         anchors.horizontalCenter: parent.horizontalCenter
-
-        radius: ThemeManager.selectedTheme.dimensions.elementRadius * 1.5
-        color: ThemeManager.selectedTheme.colors.surface
-        border.color: ThemeManager.selectedTheme.colors.primary.alpha(0.5)
-        border.width: 2
-
-        layer.enabled: root.visible && opacity < 1
-        layer.smooth: true
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: root.launcherBottomMargin + 10
+        clip: true
 
         Rectangle {
-            id: shadowRect
-            anchors.fill: parent
-            anchors.margins: -2
-            z: -1
-            radius: parent.radius + 2
-            color: "transparent"
-            border.color: Qt.darker(ThemeManager.selectedTheme.colors.surface, 1.4).alpha(0.3)
-            border.width: 4
-            visible: false
-        }
+            id: contentContainer
 
-        AppLauncherBase {
-            id: launcherContent
-            anchors.fill: parent
-            anchors.margins: ThemeManager.selectedTheme.dimensions.menuWidgetsMargin
+            width: parent.width
+            height: parent.height
+            y: root.slideDistance
+            opacity: 0
+            state: "hidden"
 
-            onAppLaunchedCallback: function () {
-                root.hide();
+            radius: ThemeManager.selectedTheme.dimensions.elementRadius * 1.5
+            color: ThemeManager.selectedTheme.colors.surface
+            border.color: ThemeManager.selectedTheme.colors.primary.alpha(0.5)
+            border.width: 2
+
+            layer.enabled: root.visible && opacity < 1
+            layer.smooth: true
+
+            Rectangle {
+                id: shadowRect
+                anchors.fill: parent
+                anchors.margins: -2
+                z: -1
+                radius: parent.radius + 2
+                color: "transparent"
+                border.color: Qt.darker(ThemeManager.selectedTheme.colors.surface, 1.4).alpha(0.3)
+                border.width: 4
+                visible: false
             }
-        }
 
-        states: [
-            State {
-                name: "visible"
-                PropertyChanges {
-                    target: contentContainer
-                    y: 0
-                    opacity: 1.0
+            AppLauncherBase {
+                id: launcherContent
+                anchors.fill: parent
+                anchors.margins: ThemeManager.selectedTheme.dimensions.menuWidgetsMargin
+                hostShown: root.isShown
+
+                onAppLaunchedCallback: function () {
+                    root.hide();
                 }
-            },
-            State {
-                name: "hidden"
-                PropertyChanges {
-                    target: contentContainer
-                    y: root.height
-                    opacity: 0.0
-                }
+                onCloseRequested: root.hide()
             }
-        ]
 
-        transitions: [
-            Transition {
-                from: "hidden"
-                to: "visible"
-                ParallelAnimation {
-                    NumberAnimation {
+            states: [
+                State {
+                    name: "visible"
+                    PropertyChanges {
                         target: contentContainer
-                        property: "y"
-                        duration: 280
-                        easing.type: Easing.OutCubic
+                        y: 0
+                        opacity: 1.0
                     }
-                    NumberAnimation {
+                },
+                State {
+                    name: "hidden"
+                    PropertyChanges {
                         target: contentContainer
-                        property: "opacity"
-                        duration: 200
-                        easing.type: Easing.OutQuad
+                        y: root.slideDistance
+                        opacity: 0.0
                     }
                 }
-            },
-            Transition {
-                from: "visible"
-                to: "hidden"
-                SequentialAnimation {
+            ]
+
+            transitions: [
+                Transition {
+                    from: "hidden"
+                    to: "visible"
                     ParallelAnimation {
                         NumberAnimation {
+                            target: contentContainer
                             property: "y"
-                            duration: 200
-                            easing.type: Easing.InCubic
+                            duration: 280
+                            easing.type: Easing.OutCubic
                         }
                         NumberAnimation {
+                            target: contentContainer
                             property: "opacity"
-                            duration: 160
-                            easing.type: Easing.InQuad
+                            duration: 200
+                            easing.type: Easing.OutQuad
                         }
                     }
-                    ScriptAction {
-                        script: root.visible = false
+                },
+                Transition {
+                    from: "visible"
+                    to: "hidden"
+                    SequentialAnimation {
+                        ParallelAnimation {
+                            NumberAnimation {
+                                property: "y"
+                                duration: 200
+                                easing.type: Easing.InCubic
+                            }
+                            NumberAnimation {
+                                property: "opacity"
+                                duration: 160
+                                easing.type: Easing.InQuad
+                            }
+                        }
+                        ScriptAction {
+                            script: root.visible = false
+                        }
                     }
                 }
-            }
-        ]
+            ]
+        }
     }
 }

@@ -233,8 +233,17 @@ ShellRoot {
                 id: cheatsheetPanel
             }
 
-            BottomLauncher {
-                id: bottomLauncherPanel
+            Variants {
+                model: Quickshell.screens
+                BottomLauncher {
+                    required property ShellScreen modelData
+                    screen: modelData
+                }
+            }
+
+            NibrasShellShortcut {
+                name: "toggleBottomLauncher"
+                onPressed: BottomLauncherState.toggle()
             }
 
             Variants {
@@ -262,7 +271,7 @@ ShellRoot {
                 target: null
                 Component.onCompleted: {
                     EventBus.on(Events.TOGGLE_BOTTOM_LAUNCHER, () => {
-                        bottomLauncherPanel.toggle(true);
+                        BottomLauncherState.toggle();
                     }, shellRoot);
 
                     EventBus.on(Events.TOGGLE_DOCK, () => {
@@ -315,7 +324,7 @@ ShellRoot {
                     toggleMenu(Consts.AI_BOT_MENU_INDEX);
                 }
                 function toggleApplauncherMenu() {
-                    bottomLauncherPanel.toggle();
+                    BottomLauncherState.toggle();
                 }
                 function togglePowerMenu() {
                     EventBus.emit(Events.TOGGLE_POWER_MENU);

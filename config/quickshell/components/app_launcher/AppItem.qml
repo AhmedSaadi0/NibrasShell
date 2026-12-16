@@ -1,7 +1,6 @@
 // components/app_launcher/AppItem.qml
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import Quickshell
 import Quickshell.Widgets
 
@@ -9,7 +8,6 @@ import "root:/themes"
 import "root:/components"
 import "root:/config"
 import "root:/config/ConstValues.js" as Consts
-import "root:/config/EventNames.js" as Events
 import "root:/utils"
 import "root:/services"
 
@@ -18,9 +16,7 @@ Item {
 
     signal clicked
     signal hovered
-    signal favoriteToggled
-    signal pinToggled
-    signal openWithDefaultLocale
+    signal contextMenuRequested(real sceneX, real sceneY)
 
     property var appData
     property bool isSelected: false
@@ -32,18 +28,9 @@ Item {
     readonly property var dims: ThemeManager.selectedTheme.dimensions
     readonly property var typo: ThemeManager.selectedTheme.typography
 
-    property real pendingMenuX: 0
-    property real pendingMenuY: 0
-
     height: Consts.APP_ITEM_HEIGHT
 
     Component.onCompleted: {
-        EventBus.on(Events.APP_MENU_CLOSE_ALL, function (data) {
-            if (menuLoader && menuLoader.active && menuLoader.item && data.except !== menuLoader.item && menuLoader.item.opened) {
-                menuLoader.item.close();
-            }
-        }, root);
-
         _requestIconResolve();
     }
 
@@ -58,21 +45,6 @@ Item {
         var iconKey = root.appData ? root.appData.icon : null;
         if (iconKey && !Helper.isDirectImageSource(iconKey)) {
             IconService.requestResolve([iconKey]);
-        }
-    }
-
-    Connections {
-        target: menuLoader
-        function onItemChanged() {
-            if (menuLoader.item) {
-                menuLoader.item.x = root.pendingMenuX;
-                menuLoader.item.y = root.pendingMenuY;
-
-                EventBus.emit(Events.APP_MENU_CLOSE_ALL, {
-                    except: menuLoader.item
-                });
-                menuLoader.item.open();
-            }
         }
     }
 
@@ -251,138 +223,16 @@ Item {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
 
-        onPressed: function(mouse) {
+        onClicked: function(mouse) {
             if (mouse.button === Qt.LeftButton) {
                 bounceAnim.restart();
                 root.clicked();
             } else if (mouse.button === Qt.RightButton) {
-                root.pendingMenuX = mouse.x;
-                root.pendingMenuY = mouse.y;
-                menuLoader.active = true;
-
-                if (menuLoader.item) {
-                    if (menuLoader.item.opened) {
-                        menuLoader.item.close();
-                    } else {
-                        menuLoader.item.x = mouse.x;
-                        menuLoader.item.y = mouse.y;
-                        EventBus.emit(Events.APP_MENU_CLOSE_ALL, {
-                            except: menuLoader.item
-                        });
-                        menuLoader.item.open();
-                    }
-                }
+                const scenePos = mouseArea.mapToItem(null, mouse.x, mouse.y);
+                root.contextMenuRequested(scenePos.x, scenePos.y);
             }
         }
         onEntered: root.hovered()
-    }
-
-    Loader {
-        id: menuLoader
-        active: false
-        sourceComponent: Component {
-            Popup {
-                width: Consts.CONTEXT_MENU_WIDTH
-                padding: 6
-                closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-                focus: true
-                transformOrigin: Item.TopLeft
-
-                onClosed: menuLoader.active = false
-
-                background: Rectangle {
-                    radius: root.dims.elementRadius
-                    color: root.colors.surfaceContainerHigh
-                    border.color: root.colors.primary.alpha(0.3)
-                    border.width: 1
-                }
-
-                enter: Transition {
-                    ParallelAnimation {
-                        NumberAnimation {
-                            property: "opacity"
-                            from: 0.0
-                            to: 1.0
-                            duration: 150
-                            easing.type: Easing.OutQuad
-                        }
-                        NumberAnimation {
-                            property: "scale"
-                            from: 0.8
-                            to: 1.0
-                            duration: 200
-                            easing.type: Easing.OutBack
-                        }
-                    }
-                }
-
-                exit: Transition {
-                    ParallelAnimation {
-                        NumberAnimation {
-                            property: "opacity"
-                            from: 1.0
-                            to: 0.0
-                            duration: 120
-                            easing.type: Easing.InQuad
-                        }
-                        NumberAnimation {
-                            property: "scale"
-                            from: 1.0
-                            to: 0.9
-                            duration: 120
-                            easing.type: Easing.InQuad
-                        }
-                    }
-                }
-
-                contentItem: ColumnLayout {
-                    spacing: 4
-
-                    ContextMenuItem {
-                        iconText: "󰐊"
-                        label: qsTr("Open")
-                        onClicked: {
-                            menuLoader.item.close();
-                            bounceAnim.restart();
-                            root.clicked();
-                        }
-                    }
-
-                    ContextMenuItem {
-                        iconText: "󰗊"
-                        label: qsTr("Open with C locale")
-                        onClicked: {
-                            menuLoader.item.close();
-                            bounceAnim.restart();
-                            console.info("[Locale][AppItem] openWithDefaultLocale clicked, name=" + (root.appData ? root.appData.name : "null"));
-                            root.openWithDefaultLocale();
-                        }
-                    }
-
-                    ContextMenuItem { showDivider: true }
-
-                    ContextMenuItem {
-                        iconText: "󰦢"
-                        label: root.isFavorite ? qsTr("Remove from favorites") : qsTr("Add to favorites")
-                        isHighlighted: root.isFavorite
-                        onClicked: {
-                            menuLoader.item.close();
-                            root.favoriteToggled();
-                        }
-                    }
-
-                    ContextMenuItem {
-                        iconText: "󰋜"
-                        label: root.isPinnedToDock ? qsTr("Unpin from Dock") : qsTr("Pin to Dock")
-                        isHighlighted: root.isPinnedToDock
-                        onClicked: {
-                            menuLoader.item.close();
-                            root.pinToggled();
-                        }
-                    }
-                }
-            }
-        }
     }
 
     SequentialAnimation {

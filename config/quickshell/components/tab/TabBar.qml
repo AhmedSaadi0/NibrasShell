@@ -44,6 +44,12 @@ Rectangle {
     property alias currentIndex: listView.currentIndex
     property int listViewSpacing: 8
 
+    function ensureCurrentVisible() {
+        if (!root.ensureVisibility || listView.count === 0 || listView.currentIndex < 0)
+            return;
+        listView.positionViewAtIndex(listView.currentIndex, ListView.Contain);
+    }
+
     ListView {
         id: listView
         anchors {

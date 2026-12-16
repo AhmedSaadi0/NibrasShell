@@ -124,7 +124,6 @@ Item {
 
     function launchApp(command, workingDirectory, environment) {
         if (command) {
-            clearSearchText.stop();
             // Quickshell.execDetached passes argv VERBATIM (no shell).
             // لا تدعم كل الإصدارات environment property، لذا نمرر اللوكال
             // عبر prefix يُفسَّره sh مباشرة (مضمون على كل الإصدارات).
@@ -145,7 +144,6 @@ Item {
             if (workingDirectory)
                 cdPrefix = "cd '" + String(workingDirectory).replace(/'/g, "'\\''") + "' && ";
             Quickshell.execDetached(["sh", "-c", cdPrefix + finalCommand]);
-            clearSearchText.start();
             if (onAppLaunchedCallback) {
                 onAppLaunchedCallback();
             }
@@ -349,6 +347,74 @@ Item {
         }
     }
 
+    function moveSelectionByPage(dir, steps) {
+        steps = Math.max(1, steps || 1);
+
+        if (isCommandMode) {
+            const enabled = [];
+            for (let i = 0; i < filteredCommands.length; i++) {
+                if (filteredCommands[i] && filteredCommands[i].enabled !== false)
+                    enabled.push(i);
+            }
+            if (enabled.length === 0)
+                return;
+            let pos = enabled.indexOf(selectedCommandIndex);
+            if (pos < 0)
+                pos = 0;
+            pos = Math.max(0, Math.min(enabled.length - 1, pos + dir * steps));
+            selectedCommandIndex = enabled[pos];
+            return;
+        }
+
+        if (activeCommandView !== "")
+            return;
+
+        const model = filteredAppsModel.values;
+        const selectable = [];
+        for (let i = 0; i < model.length; i++) {
+            if (model[i] && !model[i].isHeader)
+                selectable.push(i);
+        }
+        if (selectable.length === 0)
+            return;
+        let pos = selectable.indexOf(selectedAppIndex);
+        if (pos < 0)
+            pos = 0;
+        pos = Math.max(0, Math.min(selectable.length - 1, pos + dir * steps));
+        selectedAppIndex = selectable[pos];
+    }
+
+    function selectEdge(atEnd) {
+        if (isCommandMode) {
+            if (filteredCommands.length === 0)
+                return;
+            const start = atEnd ? filteredCommands.length - 1 : 0;
+            const end = atEnd ? -1 : filteredCommands.length;
+            const step = atEnd ? -1 : 1;
+            for (let i = start; i !== end; i += step) {
+                if (filteredCommands[i] && filteredCommands[i].enabled !== false) {
+                    selectedCommandIndex = i;
+                    return;
+                }
+            }
+            return;
+        }
+
+        if (activeCommandView !== "")
+            return;
+
+        const model = filteredAppsModel.values;
+        const start = atEnd ? model.length - 1 : 0;
+        const end = atEnd ? -1 : model.length;
+        const step = atEnd ? -1 : 1;
+        for (let i = start; i !== end; i += step) {
+            if (model[i] && !model[i].isHeader) {
+                selectedAppIndex = i;
+                return;
+            }
+        }
+    }
+
     function activateSelection() {
         if (isCommandMode) {
             activateCommandSelection();
@@ -414,16 +480,6 @@ Item {
             if (onRequestFocusCallback) {
                 onRequestFocusCallback();
             }
-        }
-    }
-
-    Timer {
-        id: clearSearchText
-        interval: 100
-        running: false
-        repeat: false
-        onTriggered: {
-            root.resetState();
         }
     }
 
