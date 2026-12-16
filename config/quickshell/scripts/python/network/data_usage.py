@@ -3,7 +3,8 @@ import json
 import os
 import subprocess
 import sys
-from datetime import date, datetime
+import time
+from datetime import date, datetime, timedelta
 
 
 def get_data_usage(interface, start_date_str, end_date_str):
@@ -95,9 +96,9 @@ def get_app_breakdown(interface, start_date_str, end_date_str, db_path, top=15):
 
     try:
         from live_usage import (
+            get_vnstat_daily,
             calculate_app_ratios_from_db,
             estimate_per_app_from_vnstat,
-            get_vnstat_daily,
         )
 
         vnstat_totals = get_vnstat_daily(interface, start_date_str, end_date_str)

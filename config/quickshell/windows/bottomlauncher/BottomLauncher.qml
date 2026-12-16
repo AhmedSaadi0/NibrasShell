@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Hyprland
 
 import "root:/themes"
 import "root:/components"
@@ -16,12 +17,18 @@ PanelWindow {
     readonly property bool isShown: BottomLauncherState.isShown
     readonly property bool hasContent: isShown && !!root.screen && BottomLauncherState.targetScreenName === root.screen.name
     property bool closeResetPending: false
-    property real dockWidth: App.bottomLauncherWidth
+    property real dockWidth: 0
     readonly property int dockHeight: App.dockIconSize + 32
     readonly property int slideDistance: 600 + dockHeight
     readonly property int panelHeight: slideDistance - 10
     readonly property int panelWidth: Math.max(root.dockWidth, App.bottomLauncherWidth)
     readonly property int launcherBottomMargin: (App.hasWindowsOnWorkspace ? 0 : 12) + 12 + dockHeight
+    readonly property bool isDockMonitor: !!root.screen && !!Hyprland.focusedMonitor && root.screen.name === Hyprland.focusedMonitor.name
+    readonly property bool dockExcluded: App.showDock && isDockMonitor
+    readonly property int dockCutoutX: Math.round((root.width - root.dockWidth) / 2)
+    readonly property int dockCutoutY: root.height - root.dockHeight - 12
+    readonly property int dockCutoutWidth: root.dockExcluded ? root.dockWidth : 0
+    readonly property int dockCutoutHeight: root.dockExcluded ? root.dockHeight : 0
 
     color: "transparent"
     visible: false
@@ -36,10 +43,24 @@ PanelWindow {
         right: true
     }
 
-    mask: root.isShown ? null : emptyMaskRegion
+    mask: root.isShown ? launcherMaskRegion : emptyMaskRegion
 
     Region {
         id: emptyMaskRegion
+    }
+
+    Region {
+        id: launcherMaskRegion
+        width: root.width
+        height: root.height
+
+        Region {
+            x: root.dockCutoutX
+            y: root.dockCutoutY
+            width: root.dockCutoutWidth
+            height: root.dockCutoutHeight
+            intersection: Intersection.Subtract
+        }
     }
 
     function toggle() {

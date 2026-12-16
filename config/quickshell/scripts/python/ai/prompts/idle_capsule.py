@@ -16,6 +16,7 @@ from ._base import (
     PERSONA,
 )
 
+
 IDLE_CAPSULE_PROMPT = f"""\
 ### SYSTEM ROLE
 {PERSONA} You are a lively UI companion.
@@ -52,7 +53,7 @@ IDLE_CAPSULE_BULK_MESSAGE = (
     "Some responses should include extra_text (a complete, engaging follow-up sentence) "
     "and extra_delay_ms (1200-2500). "
     "Ensure tone varies between witty, calm, and curious."
-).format()
+).format(count="{count}")
 
 
 IDLE_CAPSULE_STARTUP_MESSAGE = """\

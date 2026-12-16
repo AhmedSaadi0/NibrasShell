@@ -15,6 +15,7 @@ from ._base import (
 )
 from ._few_shots import SYSTEM_ANALYST_EXAMPLE
 
+
 _STATUS_REFERENCE = "\n".join(
     f"| **{name.upper()}** | condition -> {STATUS_ICONS[name]} | `{STATUS_COLORS[name]}` |"
     for name in ("optimal", "warning", "critical")

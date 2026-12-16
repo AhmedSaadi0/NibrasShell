@@ -16,7 +16,7 @@ def clean_up_images(json_folder_path, images_folder_path):
 
     # التأكد من وجود مجلد الـ JSON
     if not os.path.isdir(json_folder_path):
-        print("   [خطأ] مجلد JSON غير موجود. يرجى التأكد من صحة المسار.")
+        print(f"   [خطأ] مجلد JSON غير موجود. يرجى التأكد من صحة المسار.")
         return
 
     for filename in os.listdir(json_folder_path):
@@ -46,7 +46,7 @@ def clean_up_images(json_folder_path, images_folder_path):
 
     # التأكد من وجود مجلد الصور
     if not os.path.isdir(images_folder_path):
-        print("   [خطأ] مجلد الصور غير موجود. يرجى التأكد من صحة المسار.")
+        print(f"   [خطأ] مجلد الصور غير موجود. يرجى التأكد من صحة المسار.")
         return
 
     deleted_count = 0

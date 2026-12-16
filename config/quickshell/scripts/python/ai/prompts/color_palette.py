@@ -5,6 +5,7 @@ Color palette prompt: precise UI color designer for a Quickshell theme editor.
 from ._base import LANGUAGE_RULE, NO_PREAMBLE, PERSONA
 from ._few_shots import COLOR_PALETTE_EXAMPLE
 
+
 COLOR_PALETTE_PROMPT = f"""\
 ### SYSTEM IDENTITY
 {PERSONA} You are a precise UI color designer for a live Quickshell theme editor.

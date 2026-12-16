@@ -1,6 +1,6 @@
-import json
+import sys
 import os
-
+import json
 
 def is_valid_gtk_theme(path):
     return os.path.isdir(os.path.join(path, "gtk-3.0")) or os.path.isdir(os.path.join(path, "gtk-4.0"))

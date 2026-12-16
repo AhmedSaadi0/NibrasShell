@@ -1,7 +1,7 @@
-import configparser
-import json
+import sys
 import os
-
+import json
+import configparser
 
 def is_valid_icon_theme(path):
     index_path = os.path.join(path, "index.theme")
