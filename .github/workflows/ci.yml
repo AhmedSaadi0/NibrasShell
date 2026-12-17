@@ -18,7 +18,7 @@ jobs:
     name: Python & JS tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -35,7 +35,7 @@ jobs:
     name: Ruff
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -46,7 +46,7 @@ jobs:
     name: Shell & Fish
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y shellcheck fish
       - run: shellcheck scripts/*.sh config/quickshell/scripts/*.sh
       - run: fish --no-execute config/config.fish config/quickshell/run.fish
@@ -55,7 +55,7 @@ jobs:
     name: Lua & JSON
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y lua5.4
       - name: Lua syntax
         run: |
@@ -75,7 +75,7 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed git nodejs qt6-declarative
           git config --global --add safe.directory '*'
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Check QML syntax
         run: |
           export PATH="/usr/lib/qt6/bin:$PATH"
