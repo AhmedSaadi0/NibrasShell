@@ -30,13 +30,23 @@ def _item(format_id):
     return {"format": format_id, "text": line, "emotion": "thinking"}
 
 
-def _valid_payload():
-    data = {}
-    warning_texts = {
+def _battery_warning_texts(language):
+    if language.lower().startswith("en"):
+        return {
+            15: "Save your work, the system may shut down soon",
+            8: "Back up your files, the session may be lost",
+            3: "Preserve open documents, power may turn off now",
+        }
+    return {
         15: "الطاقة تنفد، احفظ عملك فقد تنقطع الجلسة",
         8: "قد ينطفئ النظام قريبًا، أنقذ الملفات المفتوحة",
         3: "الإغلاق يقترب، خذ نسخة من عملك الآن",
     }
+
+
+def _valid_payload(language="Arabic"):
+    data = {}
+    warning_texts = _battery_warning_texts(language)
     for key in SINGLE_KEYS:
         data[key] = {"text": uuid.uuid4().hex[:12], "emotion": "thinking"}
     for level in BATTERY_LEVELS:
@@ -157,6 +167,40 @@ class SystemActionPromptTest(unittest.TestCase):
         self.assertTrue(
             any("fake_log format needs" in error for error in errors)
         )
+
+    def test_validator_rejects_fake_log_marker_without_colon(self):
+        data = _valid_payload()
+        data["cpu_alerts"][2]["text"] = "سجل بلا نقطتين"
+        errors = validate_system_action(data)
+        self.assertTrue(
+            any("fake_log format needs" in error for error in errors)
+        )
+
+    def test_validator_accepts_english_payload(self):
+        self.assertEqual(
+            validate_system_action(_valid_payload("English"), "English"), []
+        )
+
+    def test_validator_rejects_english_warning_without_save(self):
+        data = _valid_payload("English")
+        data["battery_15"]["text"] = "The system may shut down soon"
+        errors = validate_system_action(data, "English")
+        self.assertTrue(
+            any("battery_15: missing save-work marker" in e for e in errors)
+        )
+
+    def test_validator_skips_battery_markers_for_other_languages(self):
+        data = _valid_payload("English")
+        data["battery_15"]["text"] = (
+            "Guarda tu trabajo, el sistema puede apagarse"
+        )
+        data["battery_8"]["text"] = (
+            "Respalda tus archivos, la sesión puede perderse"
+        )
+        data["battery_3"]["text"] = (
+            "Protege tus documentos, la energía puede cortarse"
+        )
+        self.assertEqual(validate_system_action(data, "Spanish"), [])
 
     def test_validator_rejects_repeated_temp_phrase(self):
         data = _valid_payload()

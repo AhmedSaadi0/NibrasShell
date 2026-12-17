@@ -37,7 +37,6 @@ from .system_analyst import SYSTEM_ANALYST_PROMPT
 from .todo import TODO_MASTER_PROMPT
 from .weather import WEATHER_MASTER_PROMPT
 
-
 # Backwards-compatible alias for the original IDLE_CAPSULE_BULK_MESSAGE
 # name. Imported by main.py via build_message() with count= kwarg.
 IDLE_CAPSULE_BULK_MESSAGE = MESSAGE_TEMPLATES["idle_capsule_bulk"]

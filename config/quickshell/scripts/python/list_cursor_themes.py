@@ -1,6 +1,6 @@
-import sys
-import os
 import json
+import os
+
 
 def is_valid_cursor_theme(path):
     # A cursor theme must have a 'cursors' directory

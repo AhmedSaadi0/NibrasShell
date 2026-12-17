@@ -82,7 +82,7 @@ def get_cliphist_items(max_lines=100):
 
         return processed_items
 
-    except Exception as e:
+    except Exception:
         return []
 
 
@@ -114,7 +114,7 @@ def delete_item(clip_id):
             cmd = f'echo "{safe_line}" | cliphist delete'
             subprocess.run(cmd, shell=True)
 
-    except Exception as e:
+    except Exception:
         pass
 
 

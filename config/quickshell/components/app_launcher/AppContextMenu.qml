@@ -35,6 +35,11 @@ Popup {
     }
 
     onOpened: {
+        if (root.parent) {
+            const maxY = root.parent.height - root.height - 4;
+            if (root.y > maxY)
+                root.y = Math.max(4, maxY);
+        }
         highlightedIndex = 0;
         menuColumn.forceActiveFocus();
     }

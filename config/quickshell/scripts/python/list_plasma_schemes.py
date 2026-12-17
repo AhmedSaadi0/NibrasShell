@@ -1,6 +1,6 @@
-import sys
-import os
 import json
+import os
+
 
 def get_plasma_schemes():
     schemes = []

@@ -13,7 +13,6 @@ from ._base import (
 )
 from ._few_shots import BOOT_SOLUTION_EXAMPLE
 
-
 _PKG_TABLE = "\n".join(
     f"| {info['family']} | `{info['install']} <pkg>` | `{info['update']}` | `{info['search']} <pkg>` |"
     for info in PACKAGE_MANAGERS.values()

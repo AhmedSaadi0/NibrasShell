@@ -54,10 +54,19 @@ QtObject {
         if (!data || typeof data !== "object" || Array.isArray(data))
             return false;
 
-        const keys = ["cpu_alerts", "ram_alerts", "temp_alerts", "cpu_alerts_sustained", "ram_alerts_sustained", "temp_alerts_sustained"];
-        for (let i = 0; i < keys.length; i++) {
-            const arr = data[keys[i]];
-            if (!Array.isArray(arr) || arr.length < 10)
+        const singleKeys = ["shutdown", "reboot", "suspend", "logout", "power_performance", "power_balanced", "power_powersaver"];
+        const batteryLevels = [40, 30, 23, 22, 21, 20, 15, 10, 8, 7, 6, 5, 4, 3];
+        const itemKeys = singleKeys.concat(batteryLevels.map(level => "battery_" + level));
+        for (let i = 0; i < itemKeys.length; i++) {
+            const item = data[itemKeys[i]];
+            if (!item || typeof item !== "object" || typeof item.text !== "string" || item.text.trim() === "")
+                return false;
+        }
+
+        const arrayKeys = ["charging", "discharging", "cpu_alerts", "ram_alerts", "temp_alerts", "cpu_alerts_sustained", "ram_alerts_sustained", "temp_alerts_sustained"];
+        for (let i = 0; i < arrayKeys.length; i++) {
+            const arr = data[arrayKeys[i]];
+            if (!Array.isArray(arr) || arr.length !== 10)
                 return false;
         }
         return true;
@@ -128,8 +137,10 @@ QtObject {
                 return;
             }
 
-            if (cachedIdentity.generation !== currentIdentity.generation)
-                console.info("[ActionResponses] Stale cache generation; using it as a bridge.");
+            if (cachedIdentity.generation !== currentIdentity.generation) {
+                console.info("[ActionResponses] Cache ignored: stale generation.");
+                return;
+            }
 
             if (!root._isUsable(cached.data)) {
                 console.warn("[ActionResponses] Cache ignored: invalid data.");

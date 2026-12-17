@@ -42,3 +42,6 @@ const APP_ICON_CONTAINER_SIZE = 44;
 const APP_ICON_SIZE = 38;
 const CONTEXT_MENU_WIDTH = 200;
 const CONTEXT_MENU_ITEM_HEIGHT = 36;
+
+// Shared between Dock and BottomLauncher click-through cutout geometry.
+const DOCK_BOTTOM_MARGIN = 12;

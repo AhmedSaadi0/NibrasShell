@@ -147,6 +147,10 @@ PanelWindow {
     Component.onCompleted: {
         root.effectiveHasApps = root.hasAppsOnWorkspace;
         _rebuildRunningApps();
+        Qt.callLater(() => {
+            if (root.isFocusedMonitor)
+                EventBus.emit(Events.DOCK_WIDTH_CHANGED, dockContainer.width);
+        });
         EventBus.on(Events.BOTTOM_LAUNCHER_OPENED, () => {
             root.isBottomLauncherOpen = true;
         }, root);
@@ -384,7 +388,7 @@ PanelWindow {
             }
         }
 
-        y: shouldDockBeRevealed ? (root.height - height - 12) : (root.height + 20)
+        y: shouldDockBeRevealed ? (root.height - height - C.DOCK_BOTTOM_MARGIN) : (root.height + 20)
         width: dockRow.childrenRect.width + 24
         onWidthChanged: {
             if (root.isFocusedMonitor)

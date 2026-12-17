@@ -10,6 +10,7 @@ import "root:/components"
 import "root:/components/app_launcher"
 import "root:/config"
 import "root:/config/EventNames.js" as Events
+import "root:/config/ConstValues.js" as Consts
 
 PanelWindow {
     id: root
@@ -22,11 +23,11 @@ PanelWindow {
     readonly property int slideDistance: 600 + dockHeight
     readonly property int panelHeight: slideDistance - 10
     readonly property int panelWidth: Math.max(root.dockWidth, App.bottomLauncherWidth)
-    readonly property int launcherBottomMargin: (App.hasWindowsOnWorkspace ? 0 : 12) + 12 + dockHeight
+    readonly property int launcherBottomMargin: (App.hasWindowsOnWorkspace ? 0 : 12) + Consts.DOCK_BOTTOM_MARGIN + dockHeight
     readonly property bool isDockMonitor: !!root.screen && !!Hyprland.focusedMonitor && root.screen.name === Hyprland.focusedMonitor.name
     readonly property bool dockExcluded: App.showDock && isDockMonitor
     readonly property int dockCutoutX: Math.round((root.width - root.dockWidth) / 2)
-    readonly property int dockCutoutY: root.height - root.dockHeight - 12
+    readonly property int dockCutoutY: root.height - root.dockHeight - Consts.DOCK_BOTTOM_MARGIN
     readonly property int dockCutoutWidth: root.dockExcluded ? root.dockWidth : 0
     readonly property int dockCutoutHeight: root.dockExcluded ? root.dockHeight : 0
 
@@ -43,7 +44,7 @@ PanelWindow {
         right: true
     }
 
-    mask: root.isShown ? launcherMaskRegion : emptyMaskRegion
+    mask: root.hasContent ? launcherMaskRegion : emptyMaskRegion
 
     Region {
         id: emptyMaskRegion
@@ -88,7 +89,7 @@ PanelWindow {
             if (!showContent) {
                 contentContainer.state = "hidden";
                 contentContainer.opacity = 0;
-                root.visible = true;
+                root.visible = false;
                 return;
             }
 
@@ -150,7 +151,7 @@ PanelWindow {
     MouseArea {
         id: backgroundClickArea
         anchors.fill: parent
-        enabled: root.isShown
+        enabled: root.hasContent
         z: -1
         onClicked: mouse => {
             if (root.hasContent) {

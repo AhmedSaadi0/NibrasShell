@@ -216,6 +216,8 @@ PanelWindow {
         }
 
         const colors = ThemeManager.selectedTheme.colors;
+        // Mirrors SINGLE_KEYS / BATTERY_LEVELS in
+        // config/quickshell/scripts/python/ai/prompts/system_action.py
         const singleKeys = [
             "shutdown", "reboot", "suspend", "logout",
             "power_performance", "power_balanced", "power_powersaver"

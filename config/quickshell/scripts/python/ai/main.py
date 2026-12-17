@@ -111,7 +111,7 @@ def main() -> None:
         ],
         default=None,
     )
-    parser.add_argument("--preferred_language", default="Arabic")
+    parser.add_argument("--preferred_language", default="English")
     parser.add_argument("--user_persona", default="You are Nibras")
 
     args = parser.parse_args()
@@ -183,6 +183,15 @@ def main() -> None:
             cleaned_obj = extract_and_clean_json(raw_response_text)
             if cleaned_obj is not None:
                 final_response_data = cleaned_obj
+                if validator is not None:
+                    errors = validator(
+                        final_response_data, args.preferred_language
+                    )
+                    if errors:
+                        raise ValueError(
+                            "Invalid structured response: "
+                            + "; ".join(errors)
+                        )
             else:
                 print(
                     f"JSON Parsing failed for: {raw_response_text}",
@@ -191,13 +200,6 @@ def main() -> None:
                 final_response_data = get_fallback_response(
                     args.preferred_language
                 )
-
-            if validator is not None:
-                errors = validator(final_response_data)
-                if errors:
-                    raise ValueError(
-                        "Invalid structured response: " + "; ".join(errors)
-                    )
 
         # تحديث التاريخ قبل إرجاعه (إضافة دورة المحادثة الحالية)
         updated_history = list(history)

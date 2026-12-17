@@ -97,24 +97,65 @@ _SAFETY = (
 )
 _ARABIC_DIACRITICS = re.compile(r"[\u0617-\u061A\u064B-\u0652\u0670\u0640]")
 _NON_WORD = re.compile(r"[^\w\s]", re.UNICODE)
-_BATTERY_SAVE_MARKERS: tuple[str, ...] = (
-    "احفظ",
-    "حفظ",
-    "أنقذ",
-    "انقذ",
-    "نسخة",
-    "احتفظ",
-)
-_BATTERY_LOSS_MARKERS: tuple[str, ...] = (
-    "نطف",
-    "غلق",
-    "اغلق",
-    "إغلاق",
-    "جلس",
-    "تفقد",
-    "انقط",
-    "تغلق",
-)
+_BATTERY_MARKERS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "ar": (
+        (
+            "احفظ",
+            "حفظ",
+            "أنقذ",
+            "انقذ",
+            "نسخة",
+            "احتفظ",
+        ),
+        (
+            "نطف",
+            "غلق",
+            "اغلق",
+            "إغلاق",
+            "جلس",
+            "تفقد",
+            "انقط",
+            "تغلق",
+        ),
+    ),
+    "en": (
+        (
+            "save",
+            "back up",
+            "backup",
+            "secure",
+            "preserve",
+            "protect",
+        ),
+        (
+            "shut",
+            "turn off",
+            "turns off",
+            "power off",
+            "poweroff",
+            "lose",
+            "lost",
+            "losing",
+            "session",
+            "cut off",
+            "disconnect",
+        ),
+    ),
+}
+
+
+def _marker_language(language: str | None) -> str | None:
+    lang = (language or "").strip().lower()
+    if lang.startswith("ar") or "arab" in lang or "عرب" in lang:
+        return "ar"
+    if (
+        lang.startswith("en")
+        or "english" in lang
+        or "إنجليز" in lang
+        or "انجليز" in lang
+    ):
+        return "en"
+    return None
 
 
 def _item_schema(array: bool = False) -> str:
@@ -234,10 +275,14 @@ def _too_similar(first: str, second: str) -> bool:
     return SequenceMatcher(None, a, b).ratio() >= 0.85
 
 
-def _battery_save_warning_errors(data: dict) -> list[str]:
+def _battery_save_warning_errors(data: dict, language: str = "Arabic") -> list[str]:
     """Validate the three battery levels that warn about shutdown/session loss."""
     errors: list[str] = []
     warnings: list[tuple[str, str]] = []
+    marker_language = _marker_language(language)
+    save_markers, loss_markers = _BATTERY_MARKERS.get(
+        marker_language, ((), ())
+    )
 
     for level in BATTERY_SAVE_WARNING_LEVELS:
         key = f"battery_{level}"
@@ -249,10 +294,11 @@ def _battery_save_warning_errors(data: dict) -> list[str]:
             continue
 
         normalized = _normalize(text)
-        if not any(marker in normalized for marker in _BATTERY_SAVE_MARKERS):
-            errors.append(f"{key}: missing save-work marker")
-        if not any(marker in normalized for marker in _BATTERY_LOSS_MARKERS):
-            errors.append(f"{key}: missing shutdown/session-loss marker")
+        if marker_language is not None:
+            if not any(marker in normalized for marker in save_markers):
+                errors.append(f"{key}: missing save-work marker")
+            if not any(marker in normalized for marker in loss_markers):
+                errors.append(f"{key}: missing shutdown/session-loss marker")
         warnings.append((key, text))
 
     for i in range(len(warnings)):
@@ -312,15 +358,13 @@ def _validate_item(
             errors.append(f"{label}: invalid format")
         elif format_id == "question" and "?" not in text and "؟" not in text:
             errors.append(f"{label}: question format needs ? or ؟")
-        elif format_id == "fake_log" and not any(
-            marker in text for marker in (":", "سجل", "LOG")
-        ):
+        elif format_id == "fake_log" and ":" not in text:
             errors.append(f"{label}: fake_log format needs a log line with a colon")
 
     return text
 
 
-def validate_system_action(data) -> list[str]:
+def validate_system_action(data, language: str = "Arabic") -> list[str]:
     """Return validation errors for a system-action response."""
     if not isinstance(data, dict):
         return ["response is not a JSON object"]
@@ -334,7 +378,7 @@ def validate_system_action(data) -> list[str]:
         key = f"battery_{level}"
         _validate_item(data.get(key), key, errors)
 
-    errors.extend(_battery_save_warning_errors(data))
+    errors.extend(_battery_save_warning_errors(data, language))
 
     texts_by_key: dict[str, list[str]] = {}
     for key in ARRAY_KEYS:
