@@ -221,7 +221,7 @@ BaseGeneralSettings {
                 Layout.fillWidth: true
                 label: qsTr("Auto-suspend after idle (seconds)")
                 from: 0
-                to: 7200
+                to: 86400
                 stepSize: 60
                 value: page.localAutoSuspendSec
                 valueFormatter: page.formatDuration

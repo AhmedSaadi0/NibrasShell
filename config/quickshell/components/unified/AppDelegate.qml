@@ -18,10 +18,8 @@ Item {
     property bool isFavorite: false
     property bool isPinnedToDock: false
     signal itemClicked
-    signal favoriteToggled
-    signal pinToggled
     signal hovered
-    signal openWithDefaultLocale
+    signal contextMenuRequested(real sceneX, real sceneY)
 
     width: ListView.view ? ListView.view.width : (parent ? parent.width : 0)
     height: entryData && entryData.isHeader ? 34 : 72
@@ -90,12 +88,7 @@ Item {
         isPinnedToDock: root.isPinnedToDock
 
         onClicked: root.itemClicked()
-        onFavoriteToggled: root.favoriteToggled()
-        onPinToggled: root.pinToggled()
         onHovered: root.hovered()
-        onOpenWithDefaultLocale: {
-            console.info("[Locale][AppDelegate] forwarding openWithDefaultLocale, entryData isHeader=" + (entryData ? entryData.isHeader : "?"));
-            root.openWithDefaultLocale();
-        }
+        onContextMenuRequested: (sceneX, sceneY) => root.contextMenuRequested(sceneX, sceneY)
     }
 }

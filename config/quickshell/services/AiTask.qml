@@ -7,17 +7,34 @@ QtObject {
     id: task
 
     property var command: []
+    property int timeoutMs: 360000
+    property bool _settled: false
 
     signal success(var data)
     signal failed(string error)
 
     function start() {
         if (command.length === 0) {
-            failed("Empty command");
+            _finishFailure("Empty command");
             return;
         }
+        _settled = false;
         aiProcess.command = task.command;
         aiProcess.running = true;
+    }
+
+    function _finishSuccess(data) {
+        if (_settled)
+            return;
+        _settled = true;
+        success(data);
+    }
+
+    function _finishFailure(error) {
+        if (_settled)
+            return;
+        _settled = true;
+        failed(error);
     }
 
     property Process aiProcess: Process {
@@ -31,14 +48,14 @@ QtObject {
                 try {
                     envelope = JSON.parse(this.text);
                 } catch (e) {
-                    task.failed("Invalid JSON envelope: " + e.message);
+                    task._finishFailure("Invalid JSON envelope: " + e.message);
                     return;
                 }
 
                 if (envelope && envelope.success) {
-                    task.success(envelope);
+                    task._finishSuccess(envelope);
                 } else {
-                    task.failed(envelope && envelope.error ? envelope.error : "Empty AI response");
+                    task._finishFailure(envelope && envelope.error ? envelope.error : "Empty AI response");
                 }
             }
         }
@@ -46,10 +63,15 @@ QtObject {
         stderr: SplitParser {
             onRead: data => console.error("[AiTask Process Stderr]:", data)
         }
+    }
 
-        onRunningChanged: {
-            if (!running && !this.stdout.text) {
-                // صمت لتجنب التكرار، الفشل سيتم التقاطه في stdout أو stderr
+    property Timer _timeoutTimer: Timer {
+        interval: task.timeoutMs
+        running: task.aiProcess.running
+        onTriggered: {
+            if (task.aiProcess.running) {
+                task.aiProcess.running = false;
+                task._finishFailure("AI request timed out after " + Math.round(task.timeoutMs / 1000) + "s");
             }
         }
     }

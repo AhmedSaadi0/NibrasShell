@@ -56,8 +56,11 @@ ShellRoot {
         target: Hyprland
 
         function onRawEvent(event) {
-            if (event.name === "openwindow") {
+            if (event.name === "openwindow" || event.name === "closewindow" || event.name === "movewindow" || event.name === "movewindowv2") {
                 Hyprland.refreshToplevels();
+            } else if (event.name === "focusedmon" || event.name === "moveworkspacev2") {
+                Hyprland.refreshMonitors();
+                Hyprland.refreshWorkspaces();
             }
         }
     }
@@ -230,8 +233,17 @@ ShellRoot {
                 id: cheatsheetPanel
             }
 
-            BottomLauncher {
-                id: bottomLauncherPanel
+            Variants {
+                model: Quickshell.screens
+                BottomLauncher {
+                    required property ShellScreen modelData
+                    screen: modelData
+                }
+            }
+
+            NibrasShellShortcut {
+                name: "toggleBottomLauncher"
+                onPressed: BottomLauncherState.toggle()
             }
 
             Variants {
@@ -259,7 +271,7 @@ ShellRoot {
                 target: null
                 Component.onCompleted: {
                     EventBus.on(Events.TOGGLE_BOTTOM_LAUNCHER, () => {
-                        bottomLauncherPanel.toggle(true);
+                        BottomLauncherState.toggle();
                     }, shellRoot);
 
                     EventBus.on(Events.TOGGLE_DOCK, () => {
@@ -312,13 +324,21 @@ ShellRoot {
                     toggleMenu(Consts.AI_BOT_MENU_INDEX);
                 }
                 function toggleApplauncherMenu() {
-                    bottomLauncherPanel.toggle();
+                    BottomLauncherState.toggle();
                 }
                 function togglePowerMenu() {
                     EventBus.emit(Events.TOGGLE_POWER_MENU);
                 }
                 function toggleDock() {
                     EventBus.emit(Events.TOGGLE_DOCK);
+                }
+            }
+
+            IpcHandler {
+                target: "SmartCapsule"
+
+                function previewSystemAction(key: string, index: int) {
+                    CapsuleTester.previewSystemAction(key, index);
                 }
             }
 

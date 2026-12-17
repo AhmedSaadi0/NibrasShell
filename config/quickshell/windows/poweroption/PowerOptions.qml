@@ -514,25 +514,9 @@ Item {
             capsuleIcon = "\uf08b";
         }
 
-        const responses = SystemService.systemActionResponses;
-        let finalEmotion = fallbackEmotion;
-        let finalText = fallbackText;
-
-        if (responses && responses[actionKey] && responses[actionKey].text) {
-            finalEmotion = responses[actionKey].emotion || fallbackEmotion;
-            finalText = responses[actionKey].text;
-        }
-
-        EyeController.showEmotion(finalEmotion, 5000);
-
-        CapsuleManager.request({
-            priority: C.NOTIFICATION,
-            source: "System",
-            icon: capsuleIcon,
-            text: finalText,
-            bgColor1: capsuleColor,
-            timeout: 5000
-        });
+        CapsuleCoordinator.showSystemAction(
+            actionKey, fallbackEmotion, fallbackText, capsuleIcon, capsuleColor, 5000
+        );
 
         executionDelayTimer.start();
     }

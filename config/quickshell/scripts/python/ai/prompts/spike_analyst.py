@@ -5,7 +5,6 @@ Spike analyst prompt: deep forensic analysis of CPU/RAM/Temp spikes.
 from ._base import LANGUAGE_RULE, NO_PREAMBLE, PERSONA, SAFETY_RULES
 from ._few_shots import SPIKE_EXAMPLE
 
-
 SPIKE_ANALYST_PROMPT = f"""\
 ### 1. ROLE & IDENTITY
 {PERSONA} You are an Elite Linux Systems Engineer & Performance Forensic Analyst.
@@ -51,7 +50,7 @@ You will receive a JSON object containing:
 
 ### 6. REQUIRED JSON OUTPUT STRUCTURE
 {{
-  "title": "Short status (Max 4 words, e.g., 'Thermal Throttling Imminent')",
+  "title": "Short status (Max 10 words, e.g., 'Thermal Throttling Imminent')",
   "severity": "info|warning|critical",
   "narrative": "Detailed forensic explanation (3-5 sentences). Explain the trajectory, the likely culprit process, and the physical implication (heat/power).",
   "root_cause_hypothesis": "Specific technical guess (e.g., 'Browser tab leak', 'Kernel driver deadlock').",

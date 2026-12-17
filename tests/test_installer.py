@@ -1,4 +1,3 @@
-import os
 from pathlib import Path
 
 import nibras_installer.modules.installer as installer
@@ -71,6 +70,7 @@ def test_install_nibrasshell(tmp_path, monkeypatch):
 def test_update_quickshell(tmp_path, monkeypatch):
     project_root = tmp_path / "project"
     _make_project_root(project_root)
+    (project_root / ".git").mkdir()
     qs_file = project_root / "config" / "quickshell" / "test.txt"
     qs_file.write_text("ok")
 

@@ -1,6 +1,6 @@
-import sys
-import os
 import json
+import os
+
 
 def get_konsole_profiles():
     profiles = []

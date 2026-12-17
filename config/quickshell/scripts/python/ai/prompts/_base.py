@@ -21,10 +21,24 @@ OUTPUT RULES:
 """
 
 
-EMOTION_LIST = (
-    "[love, happy, wink, sad, angry, shocked, suspicious, bored, "
-    "listening, thinking, sleeping, confused, dead, focused, dead]"
+EMOTIONS = (
+    "love",
+    "happy",
+    "wink",
+    "sad",
+    "angry",
+    "shocked",
+    "suspicious",
+    "bored",
+    "listening",
+    "thinking",
+    "sleeping",
+    "confused",
+    "dead",
+    "focused",
 )
+
+EMOTION_LIST = "[" + ", ".join(EMOTIONS) + "]"
 
 
 WEATHER_ICONS = {
@@ -132,4 +146,4 @@ SAFETY RULES (CRITICAL):
 """
 
 
-MAX_WORDS_RULE = "Keep each `text` field extremely short (max 8-12 words)."
+MAX_WORDS_RULE = "Keep each `text` field extremely short (max 8-20 words)."

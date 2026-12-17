@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [quickshell]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python & JS tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: 'python -m pip install --only-binary :all: pytest==9.2.0'
+      - run: pytest tests -q
+      - run: pytest config/quickshell/tests -q
+      - run: pytest config/quickshell/scripts/python/tests -q
+      - run: node config/quickshell/tests/test_markdown.js
+
+  lint:
+    name: Ruff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: 'python -m pip install --only-binary :all: ruff==0.17.6'
+      - run: ruff check .
+
+  shell:
+    name: Shell & Fish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck fish
+      - run: shellcheck scripts/*.sh config/quickshell/scripts/*.sh
+      - run: fish --no-execute config/config.fish config/quickshell/run.fish
+
+  lua-json:
+    name: Lua & JSON
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y lua5.4
+      - name: Lua syntax
+        run: |
+          for f in hyprland.lua lua/*.lua; do
+            luac5.4 -p "$f"
+          done
+      - name: JSON syntax
+        run: git ls-files -z '*.json' | xargs -0 -n1 sh -c 'python3 -m json.tool "$1" > /dev/null' _
+
+  qml:
+    name: QML syntax
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base
+    steps:
+      - name: Install Qt
+        run: |
+          pacman -Syu --noconfirm --needed git nodejs qt6-declarative
+          git config --global --add safe.directory '*'
+      - uses: actions/checkout@v4
+      - name: Check QML syntax
+        run: |
+          export PATH="/usr/lib/qt6/bin:$PATH"
+          git ls-files -z '*.qml' | xargs -0 -n1 qmlformat --ignore-settings > /dev/null

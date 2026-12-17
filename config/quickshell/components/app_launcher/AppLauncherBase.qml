@@ -8,7 +8,7 @@ import "root:/themes"
 import "root:/components"
 import "root:/components/unified"
 import "root:/config"
-import "root:/config/EventNames.js" as Events
+import "root:/config/ConstValues.js" as Consts
 import "root:/utils"
 
 Item {
@@ -18,6 +18,11 @@ Item {
     readonly property var colors: ThemeManager.selectedTheme.colors
     readonly property int contentPadding: Math.max(6, Math.round(dims.menuWidgetsMargin / 2))
     readonly property int contentSpacing: Math.max(4, Math.round((dims.spacingSmall || 8) / 2))
+    readonly property real pointerMoveThreshold: 4
+
+    property string inputMode: "mouse"
+    property point pointerBaseline: Qt.point(0, 0)
+    property bool pointerBaselineValid: false
 
     Layout.fillWidth: true
     Layout.fillHeight: true
@@ -31,6 +36,195 @@ Item {
     property var onCommandExecutedCallback: null
     property var onResetStateCallback: null
     property var onRequestFocusCallback: null
+    property bool hostShown: true
+
+    signal closeRequested()
+
+    function requestClose() {
+        closeRequested();
+    }
+
+    function closeContextMenu() {
+        if (contextMenu.opened)
+            contextMenu.close();
+    }
+
+    function isAppListActive() {
+        return baseLauncher.activeCommandView === "" && !baseLauncher.isCommandMode;
+    }
+
+    function openAppContextMenu(appData, localX, localY) {
+        if (!appData)
+            return;
+        contextMenu.appData = appData;
+        contextMenu.isFavorite = baseLauncher.isFavorite(appData);
+        contextMenu.isPinnedToDock = baseLauncher.isPinnedToDock(appData);
+        contextMenu.x = Math.max(4, Math.min(root.width - Consts.CONTEXT_MENU_WIDTH - 4, localX));
+        contextMenu.y = Math.max(4, localY);
+        contextMenu.open();
+    }
+
+    function openContextMenuAtScene(appData, sceneX, sceneY) {
+        const p = root.mapFromItem(null, sceneX, sceneY);
+        openAppContextMenu(appData, p.x, p.y);
+    }
+
+    function openSelectedContextMenu() {
+        const selected = baseLauncher.filteredAppsModel.values[baseLauncher.selectedAppIndex];
+        if (!selected || selected.isHeader || !selected.appData)
+            return;
+
+        let x = root.width - Consts.CONTEXT_MENU_WIDTH - root.contentPadding;
+        let y = appsHeader.height + 4;
+        const row = appListView.itemAtIndex(baseLauncher.selectedAppIndex);
+        if (row) {
+            const p = row.mapToItem(root, Math.max(0, row.width - Consts.CONTEXT_MENU_WIDTH - 12), row.height + 2);
+            x = p.x;
+            y = p.y;
+        }
+        openAppContextMenu(selected.appData, x, y);
+    }
+
+    function launchAppData(appData) {
+        if (!appData)
+            return;
+        if (typeof appData.execute === "function") {
+            appData.execute();
+            if (root.onAppLaunchedCallback)
+                root.onAppLaunchedCallback();
+        } else {
+            baseLauncher.launchApp(appData.command, appData.workingDirectory);
+        }
+    }
+
+    function launchAppDataWithDefaultLocale(appData) {
+        if (!appData)
+            return;
+        const cmd = appData.execString || appData.command;
+        if (!cmd) {
+            console.warn("[Locale][LauncherBase] لا يوجد execString ولا command - لا يمكن التشغيل");
+            return;
+        }
+        baseLauncher.launchAppWithDefaultLocale(cmd, appData.workingDirectory);
+    }
+
+    function handleKey(event) {
+        const key = event.key;
+
+        if (key === Qt.Key_Escape) {
+            requestClose();
+            event.accepted = true;
+            return;
+        }
+
+        if (key === Qt.Key_Tab || key === Qt.Key_Backtab) {
+            if (isAppListActive()) {
+                const dir = (key === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier)) ? -1 : 1;
+                appsHeader.cycleCategory(dir);
+                appsHeader.forceSearchFocus();
+            }
+            event.accepted = true;
+            return;
+        }
+
+        if (key === Qt.Key_Menu || (key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+            if (isAppListActive())
+                openSelectedContextMenu();
+            event.accepted = true;
+            return;
+        }
+
+        if (baseLauncher.activeCommandView !== "")
+            return;
+
+        if (key === Qt.Key_Down) {
+            enterKeyboardMode();
+            baseLauncher.moveSelection(1);
+            appsHeader.forceSearchFocus();
+            event.accepted = true;
+            return;
+        }
+        if (key === Qt.Key_Up) {
+            enterKeyboardMode();
+            baseLauncher.moveSelection(-1);
+            appsHeader.forceSearchFocus();
+            event.accepted = true;
+            return;
+        }
+        if (key === Qt.Key_PageDown || key === Qt.Key_PageUp) {
+            enterKeyboardMode();
+            baseLauncher.moveSelectionByPage(key === Qt.Key_PageDown ? 1 : -1, root.visiblePageCount());
+            appsHeader.forceSearchFocus();
+            event.accepted = true;
+            return;
+        }
+        if (key === Qt.Key_Home || key === Qt.Key_End) {
+            enterKeyboardMode();
+            baseLauncher.selectEdge(key === Qt.Key_End);
+            appsHeader.forceSearchFocus();
+            event.accepted = true;
+            return;
+        }
+        if (key === Qt.Key_Return || key === Qt.Key_Enter) {
+            baseLauncher.activateSelection();
+            appsHeader.forceSearchFocus();
+            event.accepted = true;
+            return;
+        }
+    }
+
+    function visiblePageCount() {
+        if (baseLauncher.isCommandMode) {
+            const commands = baseLauncher.filteredCommands;
+            return countVisibleSelectable(commandListView, commands, item => item && item.enabled !== false);
+        }
+        const apps = baseLauncher.filteredAppsModel.values;
+        return countVisibleSelectable(appListView, apps, item => item && !item.isHeader);
+    }
+
+    function countVisibleSelectable(listView, values, isSelectable) {
+        if (!listView || listView.count === 0)
+            return 1;
+        const top = listView.indexAt(1, listView.contentY + 1);
+        const bottom = listView.indexAt(1, listView.contentY + Math.max(1, listView.height - 1));
+        if (top < 0 || bottom < 0 || bottom < top)
+            return 1;
+        let count = 0;
+        for (let i = top; i <= bottom; i++) {
+            if (isSelectable(values[i]))
+                count++;
+        }
+        return Math.max(1, count);
+    }
+
+    function enterKeyboardMode() {
+        inputMode = "keyboard";
+        pointerBaselineValid = false;
+    }
+
+    function resetInputMode() {
+        inputMode = "mouse";
+        pointerBaselineValid = false;
+    }
+
+    function handlePointerMove(localPos, scenePos) {
+        if (inputMode !== "keyboard")
+            return;
+        if (!pointerBaselineValid) {
+            pointerBaseline = Qt.point(scenePos.x, scenePos.y);
+            pointerBaselineValid = true;
+            return;
+        }
+        if (Math.abs(scenePos.x - pointerBaseline.x) < pointerMoveThreshold && Math.abs(scenePos.y - pointerBaseline.y) < pointerMoveThreshold)
+            return;
+
+        inputMode = "mouse";
+        pointerBaselineValid = false;
+        const idx = appListView.indexAt(localPos.x, localPos.y + appListView.contentY);
+        const item = baseLauncher.filteredAppsModel.values[idx];
+        if (item && !item.isHeader)
+            baseLauncher.selectedAppIndex = idx;
+    }
 
     // Exposed baseLauncher
     property alias baseLauncher: baseLauncher
@@ -81,18 +275,12 @@ Item {
             Qt.callLater(baseLauncher.ensureCommandSelection);
             Qt.callLater(baseLauncher.ensureAppSelection);
         }
-        onSelectedCategoryChanged: Qt.callLater(baseLauncher.ensureAppSelection)
-
-        onMoveSelection: dir => baseLauncher.moveSelection(dir)
-        onActivateSelection: baseLauncher.activateSelection()
-        onEscapePressed: {
-            if (baseLauncher.activeCommandView !== "") {
-                baseLauncher.activeCommandView = "";
-                appsHeader.searchText = "";
-                baseLauncher.searchText = "";
-                appsHeader.forceSearchFocus();
-            }
+        onSelectedCategoryChanged: {
+            Qt.callLater(baseLauncher.ensureAppSelection);
+            if (root.hostShown)
+                Qt.callLater(appsHeader.forceSearchFocus);
         }
+        keyHandler: event => root.handleKey(event)
     }
 
     // ==========================================================================
@@ -174,6 +362,13 @@ Item {
                     highlightMoveDuration: 120
                     cacheBuffer: 400
 
+                    HoverHandler {
+                        id: appListHover
+                        onPointChanged: {
+                            root.handlePointerMove(point.position, point.scenePosition);
+                        }
+                    }
+
                     displaced: Transition {
                         NumberAnimation {
                             properties: "x,y"
@@ -222,59 +417,15 @@ Item {
                         isFavorite: modelData && modelData.appData ? baseLauncher.isFavorite(modelData.appData) : false
                         isPinnedToDock: modelData && modelData.appData ? baseLauncher.isPinnedToDock(modelData.appData) : false
 
-                        onItemClicked: {
-                            if (modelData && modelData.appData) {
-                                if (typeof modelData.appData.execute === "function") {
-                                    modelData.appData.execute();
-                                } else {
-                                    baseLauncher.launchApp(modelData.appData.command, modelData.appData.workingDirectory);
-                                }
-                                if (root.onAppLaunchedCallback) {
-                                    root.onAppLaunchedCallback();
-                                }
-                            }
-                        }
-                        onOpenWithDefaultLocale: {
-                            if (modelData && modelData.appData) {
-                                const ad = modelData.appData;
-                                console.info("[Locale][LauncherBase] ==== Open with C locale ====");
-                                console.info("[Locale][LauncherBase] name:", ad.name);
-                                console.info("[Locale][LauncherBase] id:", ad.id);
-                                console.info("[Locale][LauncherBase] appData keys:", Object.keys(ad).join(", "));
-                                console.info("[Locale][LauncherBase] execString:", JSON.stringify(ad.execString));
-                                console.info("[Locale][LauncherBase] command:", JSON.stringify(ad.command));
-                                console.info("[Locale][LauncherBase] workingDirectory:", JSON.stringify(ad.workingDirectory));
-                                console.info("[Locale][LauncherBase] has execute fn:", typeof ad.execute === "function");
-
-                                // execString متاح دائماً لأجهزة DesktopEntry و command للأنواع الأخرى
-                                const cmd = ad.execString || ad.command;
-                                if (cmd) {
-                                    console.info("[Locale][LauncherBase] selected cmd source:", ad.execString ? "execString" : "command");
-                                    baseLauncher.launchAppWithDefaultLocale(cmd, ad.workingDirectory);
-                                } else {
-                                    console.warn("[Locale][LauncherBase] لا يوجد execString ولا command - لا يمكن التشغيل");
-                                }
-                                if (root.onAppLaunchedCallback) {
-                                    root.onAppLaunchedCallback();
-                                }
-                            } else {
-                                console.warn("[Locale][LauncherBase] modelData.appData غير موجود");
-                            }
-                        }
-                        onFavoriteToggled: {
-                            if (modelData && modelData.appData) {
-                                baseLauncher.toggleFavorite(modelData.appData);
-                            }
-                        }
-                        onPinToggled: {
-                            if (modelData && modelData.appData) {
-                                baseLauncher.togglePinToDock(modelData.appData);
-                            }
-                        }
+                        onItemClicked: root.launchAppData(modelData && modelData.appData)
                         onHovered: {
-                            if (modelData && !modelData.isHeader) {
+                            if (root.inputMode === "mouse" && modelData && !modelData.isHeader) {
                                 baseLauncher.selectedAppIndex = index;
                             }
+                        }
+                        onContextMenuRequested: (sceneX, sceneY) => {
+                            if (modelData && modelData.appData)
+                                root.openContextMenuAtScene(modelData.appData, sceneX, sceneY);
                         }
                     }
 
@@ -447,47 +598,29 @@ Item {
         }
     }
 
+    AppContextMenu {
+        id: contextMenu
+
+        onOpenRequested: root.launchAppData(contextMenu.appData)
+        onOpenWithDefaultLocaleRequested: root.launchAppDataWithDefaultLocale(contextMenu.appData)
+        onFavoriteToggleRequested: baseLauncher.toggleFavorite(contextMenu.appData)
+        onPinToggleRequested: baseLauncher.togglePinToDock(contextMenu.appData)
+        onMenuClosed: {
+            if (root.hostShown)
+                appsHeader.forceSearchFocus();
+        }
+    }
+
     // ==========================================================================
     // Keyboard Handler
     // ==========================================================================
 
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_Escape) {
-            EventBus.emit(Events.APP_MENU_CLOSE_ALL, {});
-            if (baseLauncher.activeCommandView !== "") {
-                baseLauncher.activeCommandView = "";
-                appsHeader.searchText = "";
-                baseLauncher.searchText = "";
-                appsHeader.forceSearchFocus();
-                event.accepted = true;
-                return;
-            }
-            if (root.onAppLaunchedCallback)
-                root.onAppLaunchedCallback();
-            event.accepted = true;
+        root.handleKey(event);
+        if (event.accepted)
             return;
-        }
 
-        if (event.key === Qt.Key_Down) {
-            baseLauncher.moveSelection(1);
-            appsHeader.forceSearchFocus();
-            event.accepted = true;
-            return;
-        }
-        if (event.key === Qt.Key_Up) {
-            baseLauncher.moveSelection(-1);
-            appsHeader.forceSearchFocus();
-            event.accepted = true;
-            return;
-        }
-        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            baseLauncher.activateSelection();
-            appsHeader.forceSearchFocus();
-            event.accepted = true;
-            return;
-        }
-
-        if (event.text && !appsHeader.activeFocus) {
+        if (event.text && !appsHeader.activeFocus && baseLauncher.activeCommandView === "") {
             appsHeader.appendText(event.text);
             baseLauncher.searchText = appsHeader.searchText;
             event.accepted = true;
@@ -497,14 +630,6 @@ Item {
     // ==========================================================================
     // State Management
     // ==========================================================================
-
-    onVisibleChanged: {
-        if (visible) {
-            appsHeader.forceSearchFocus();
-        } else {
-            baseLauncher.resetState();
-        }
-    }
 
     Component.onCompleted: {
         Qt.callLater(baseLauncher.ensureCommandSelection);

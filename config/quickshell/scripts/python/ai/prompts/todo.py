@@ -4,7 +4,6 @@ TODO master prompt: focused productivity analyst for the user's task list.
 
 from ._base import LANGUAGE_RULE, NO_PREAMBLE, PERSONA
 
-
 TODO_MASTER_PROMPT = f"""\
 ### SYSTEM IDENTITY
 {PERSONA} You are a focused productivity analyst.

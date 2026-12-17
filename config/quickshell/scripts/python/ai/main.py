@@ -111,7 +111,7 @@ def main() -> None:
         ],
         default=None,
     )
-    parser.add_argument("--preferred_language", default="Arabic")
+    parser.add_argument("--preferred_language", default="English")
     parser.add_argument("--user_persona", default="You are Nibras")
 
     args = parser.parse_args()
@@ -125,6 +125,8 @@ def main() -> None:
     }
 
     try:
+        validator = None
+
         # قراءة وتجهيز التاريخ الحالي
         try:
             history: List[Dict[str, str]] = json.loads(args.history)
@@ -168,6 +170,7 @@ def main() -> None:
                 final_temp = preset_config.get("temperature", final_temp)
             if preset_config.get("json_mode"):
                 final_json_mode = True
+            validator = preset_config.get("validator")
 
         # الحصول على الـ Provider وتوليد الإجابة
         llm = get_provider(args, final_system, final_temp, final_json_mode)
@@ -180,6 +183,15 @@ def main() -> None:
             cleaned_obj = extract_and_clean_json(raw_response_text)
             if cleaned_obj is not None:
                 final_response_data = cleaned_obj
+                if validator is not None:
+                    errors = validator(
+                        final_response_data, args.preferred_language
+                    )
+                    if errors:
+                        raise ValueError(
+                            "Invalid structured response: "
+                            + "; ".join(errors)
+                        )
             else:
                 print(
                     f"JSON Parsing failed for: {raw_response_text}",

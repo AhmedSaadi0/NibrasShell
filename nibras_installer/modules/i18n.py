@@ -2,7 +2,11 @@
 import json
 import os
 
-from config import PROJECT_ROOT
+LOCALES_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "data",
+    "locales.json",
+)
 
 MESSAGES = {}
 LANG = "en"
@@ -10,14 +14,11 @@ LANG = "en"
 
 def load_languages():
     global MESSAGES
-    base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    json_path = os.path.join(base_path, "data", "locales.json")
-    print(PROJECT_ROOT)
     try:
-        with open(json_path, "r", encoding="utf-8") as f:
+        with open(LOCALES_PATH, "r", encoding="utf-8") as f:
             MESSAGES = json.load(f)
     except FileNotFoundError:
-        print(f"Error: Could not find translation file at {json_path}")
+        print(f"Error: Could not find translation file at {LOCALES_PATH}")
         exit(1)
 
 

@@ -10,11 +10,13 @@ Rectangle {
     property string iconText: ""
     property string label: ""
     property bool isHighlighted: false
+    property bool isActive: false
     property bool showDivider: false
     property var hoverColor: ThemeManager.selectedTheme.colors.primary.alpha(0.2)
     property var iconColor: ThemeManager.selectedTheme.colors.onSurfaceVariant
 
     signal clicked()
+    signal hovered()
 
     Layout.fillWidth: true
     Layout.preferredHeight: showDivider ? 1 : 36
@@ -22,7 +24,7 @@ Rectangle {
     color: {
         if (showDivider)
             return ThemeManager.selectedTheme.colors.primary.alpha(0.1);
-        if (mouseArea.containsMouse)
+        if (mouseArea.containsMouse || root.isActive)
             return hoverColor;
         return "transparent";
     }
@@ -36,7 +38,7 @@ Rectangle {
             text: root.iconText
             font.family: ThemeManager.selectedTheme.typography.iconFont
             font.pixelSize: 14
-            color: root.isHighlighted ? ThemeManager.selectedTheme.colors.primary : root.iconColor
+            color: (root.isActive || root.isHighlighted) ? ThemeManager.selectedTheme.colors.primary : root.iconColor
         }
 
         Text {
@@ -53,5 +55,6 @@ Rectangle {
         cursorShape: Qt.PointingHandCursor
         visible: !root.showDivider
         onClicked: root.clicked()
+        onEntered: root.hovered()
     }
 }

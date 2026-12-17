@@ -27,10 +27,7 @@ for image_file in "$folder_path"/*; do
 		base_name_no_ext="${base_name%.*}"
 
 		# Convert the image file to .png
-		magick "$image_file" "$folder_path/$base_name_no_ext.png"
-
-		# Check if the conversion was successful
-		if [ $? -eq 0 ]; then
+		if magick "$image_file" "$folder_path/$base_name_no_ext.png"; then
 			echo "Converted: $image_file to $folder_path/$base_name_no_ext.png"
 		else
 			echo "Failed to convert: $image_file"

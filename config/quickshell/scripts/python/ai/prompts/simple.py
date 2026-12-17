@@ -6,7 +6,6 @@ These are short system instructions that don't need JSON output.
 
 from ._base import LANGUAGE_RULE
 
-
 PROGRAMMER_PROMPT = (
     f"{LANGUAGE_RULE} "
     "You are an expert programmer and security auditor. "

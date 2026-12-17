@@ -12,6 +12,20 @@ Item {
 
     property string selectedCategory: ""
 
+    function cycleCategory(direction) {
+        if (categories.length === 0)
+            return;
+        let index = categories.findIndex(item => item.category === root.selectedCategory);
+        if (index < 0)
+            index = filterBar.currentIndex;
+        if (index < 0)
+            index = 0;
+        index = (index + direction + categories.length) % categories.length;
+        filterBar.currentIndex = index;
+        root.selectedCategory = categories[index].category;
+        filterBar.ensureCurrentVisible();
+    }
+
     readonly property var categories: [
         {
             label: "All",
@@ -98,8 +112,10 @@ Item {
         Connections {
             target: root
             function onSelectedCategoryChanged() {
-                if (root.selectedCategory === "") {
-                    filterBar.currentIndex = 0;
+                const index = root.categories.findIndex(item => item.category === root.selectedCategory);
+                if (index >= 0 && filterBar.currentIndex !== index) {
+                    filterBar.currentIndex = index;
+                    filterBar.ensureCurrentVisible();
                 }
             }
         }

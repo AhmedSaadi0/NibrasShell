@@ -23,6 +23,9 @@ hl.env("QSG_RHI_BACKEND", "opengl")
 -- GTK
 -- hl.env("GDK_BACKEND", "wayland,x11,*")
 
+-- Firefox: bypass the portal's false-success idle inhibit path on Hyprland.
+hl.env("MOZ_WAKE_LOCK_TYPE", "WaylandIdleInhibit")
+
 -- extra screen
 -- hl.env("AQ_FORCE_LINEAR_BLIT", "0")
 -- hl.env("AQ_MGPU_NO_EXPLICIT", "1")
