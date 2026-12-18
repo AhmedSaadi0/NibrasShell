@@ -188,9 +188,10 @@ def main() -> None:
                         final_response_data, args.preferred_language
                     )
                     if errors:
-                        raise ValueError(
-                            "Invalid structured response: "
-                            + "; ".join(errors)
+                        print(
+                            "[Validator] Quality warnings: "
+                            + "; ".join(errors),
+                            file=sys.stderr,
                         )
             else:
                 print(

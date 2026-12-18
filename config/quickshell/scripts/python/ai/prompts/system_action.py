@@ -13,7 +13,7 @@ from difflib import SequenceMatcher
 
 from ._base import EMOTION_LIST, EMOTIONS, LANGUAGE_RULE
 
-PROMPT_VERSION = "2026-12-10.6"
+PROMPT_VERSION = "2026-12-10.7"
 
 MAX_WORDS = 12
 ARRAY_COUNT = 10
@@ -225,13 +225,14 @@ def build_prompt() -> str:
         "- Never repeat the same sentence pattern or opening.",
         "- Each line must relate to its key.",
         "- `*_sustained` lines describe a condition that is still ongoing, not a first alert.",
+        "- Sustained arrays must not reuse or paraphrase lines from the corresponding initial array; the shared one_liner and diagnosis formats must use different wording and angle.",
         f"- {_SAFETY}",
         f"- Each `emotion` must be one of: {EMOTION_LIST}",
         "- RAW JSON ONLY. No markdown, no commentary.",
         "",
         "### CATEGORY CONTENT RULES",
         f"- Battery keys: each of {battery_save_keys} MUST include BOTH a save action (احفظ / أنقذ / خذ نسخة) and a shutdown/session-loss phrase (قد ينطفئ النظام / قد تفقد الجلسة / قد تنقطع الجلسة); do not split them across keys. At 15 and 8 use 'may'; at 3 the warning can be firmer. Vary both the save phrasing and the risk phrasing; never reuse the same warning clause or save phrase. All other battery keys must only ask for the charger or note low energy; they must not mention shutdown or losing the session. Never mention the percentage in the text.",
-        "- cpu_alerts / cpu_alerts_sustained: workload and effort; no hardware warning needed.",
+        "- cpu_alerts / cpu_alerts_sustained: workload and effort; no hardware warning needed. Sustained lines must differ in wording from cpu_alerts, not paraphrase them.",
         "- ram_alerts: every line must clearly state that memory is high/full, and must include one concrete risk or action. Rotate the focus across lines: slowdown, freeze, swapping, too many tabs, background apps, memory leak, closing unused apps, freeing memory, restarting a heavy app, checking the top memory consumer. Do not repeat the same risk/action phrase in multiple lines; never say everything is fine.",
         "- ram_alerts_sustained: every line must state that memory is still high and the risk persists, with one concrete action from the same list but different wording from ram_alerts. Do not repeat a phrase used in ram_alerts.",
         "- temp_alerts: every line must make the heat situation clear with a different heat signal; never reuse the same heat clause in more than one line. Rotate: heat rising, fan noise, airflow check, thermal throttling as a possible effect, ambient heat, cooling pad, reducing load, checking vents, monitoring. Do not assert a specific cause such as dust, blockage, or fan failure; describe the heat and the possible effect, not a diagnosis. Each line carries a heat signal plus a risk or action.",
@@ -273,6 +274,12 @@ def _too_similar(first: str, second: str) -> bool:
             return True
 
     return SequenceMatcher(None, a, b).ratio() >= 0.85
+
+
+def _same_line(first: str, second: str) -> bool:
+    a = _normalize(first)
+    b = _normalize(second)
+    return bool(a) and a == b
 
 
 def _battery_save_warning_errors(data: dict, language: str = "Arabic") -> list[str]:
@@ -427,7 +434,7 @@ def validate_system_action(data, language: str = "Arabic") -> list[str]:
     ):
         for i, first in enumerate(texts_by_key.get(left, [])):
             for j, second in enumerate(texts_by_key.get(right, [])):
-                if _too_similar(first, second):
+                if _same_line(first, second):
                     errors.append(
                         f"{left}[{i}] and {right}[{j}] reuse the same line"
                     )

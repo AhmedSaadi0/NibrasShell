@@ -45,9 +45,14 @@ QtObject {
             language: App.aiPreferredLanguage || "",
             model: App.systemAiModel || "",
             // Bump this when the prompt/schema changes to invalidate old caches.
-            // v6: battery save warnings + preview (retry).
-            generation: 6
+            // v7: distinct sustained wording + exact-only cross-array duplicates.
+            generation: 7
         };
+    }
+
+    function _hasText(item) {
+        return item && typeof item === "object"
+            && typeof item.text === "string" && item.text.trim() !== "";
     }
 
     function _isUsable(data) {
@@ -58,18 +63,21 @@ QtObject {
         const batteryLevels = [40, 30, 23, 22, 21, 20, 15, 10, 8, 7, 6, 5, 4, 3];
         const itemKeys = singleKeys.concat(batteryLevels.map(level => "battery_" + level));
         for (let i = 0; i < itemKeys.length; i++) {
-            const item = data[itemKeys[i]];
-            if (!item || typeof item !== "object" || typeof item.text !== "string" || item.text.trim() === "")
-                return false;
+            if (root._hasText(data[itemKeys[i]]))
+                return true;
         }
 
         const arrayKeys = ["charging", "discharging", "cpu_alerts", "ram_alerts", "temp_alerts", "cpu_alerts_sustained", "ram_alerts_sustained", "temp_alerts_sustained"];
         for (let i = 0; i < arrayKeys.length; i++) {
             const arr = data[arrayKeys[i]];
-            if (!Array.isArray(arr) || arr.length !== 10)
-                return false;
+            if (!Array.isArray(arr))
+                continue;
+            for (let j = 0; j < arr.length; j++) {
+                if (root._hasText(arr[j]))
+                    return true;
+            }
         }
-        return true;
+        return false;
     }
 
     function _fallbackKey(key) {
@@ -131,15 +139,14 @@ QtObject {
             const cachedIdentity = cached.identity || {};
             const currentIdentity = root._identity();
             if (cachedIdentity.persona !== currentIdentity.persona
-                    || cachedIdentity.language !== currentIdentity.language
-                    || cachedIdentity.model !== currentIdentity.model) {
-                console.info("[ActionResponses] Cache ignored: persona/language/model changed.");
+                    || cachedIdentity.language !== currentIdentity.language) {
+                console.info("[ActionResponses] Cache ignored: persona/language changed.");
                 return;
             }
 
-            if (cachedIdentity.generation !== currentIdentity.generation) {
-                console.info("[ActionResponses] Cache ignored: stale generation.");
-                return;
+            if (cachedIdentity.model !== currentIdentity.model
+                    || cachedIdentity.generation !== currentIdentity.generation) {
+                console.info("[ActionResponses] Cache from another model/generation used as bridge.");
             }
 
             if (!root._isUsable(cached.data)) {

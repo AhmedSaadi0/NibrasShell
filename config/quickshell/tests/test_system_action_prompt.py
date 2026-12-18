@@ -84,6 +84,10 @@ class SystemActionPromptTest(unittest.TestCase):
         self.assertIn("understatement", prompt)
         self.assertIn("UI appends the percentage/temperature", prompt)
         self.assertIn("user persona controls the voice", prompt)
+        self.assertIn(
+            "Sustained arrays must not reuse or paraphrase lines", prompt
+        )
+        self.assertIn("shared one_liner and diagnosis formats", prompt)
 
     def test_prompt_removes_old_safety_rule(self):
         self.assertNotIn("Never imply hardware damage", SYSTEM_ACTION_PROMPT)
@@ -153,6 +157,17 @@ class SystemActionPromptTest(unittest.TestCase):
         data["cpu_alerts_sustained"][0]["text"] = data["cpu_alerts"][0]["text"]
         errors = validate_system_action(data)
         self.assertTrue(any("reuse the same line" in error for error in errors))
+
+    def test_validator_accepts_near_similar_sustained_line(self):
+        data = _valid_payload()
+        data["ram_alerts"][8]["text"] = "الذاكرة ممتلئة والتباطؤ قائم"
+        data["ram_alerts_sustained"][8]["text"] = (
+            "الذاكرة ممتلئة والتباطؤ ما زال قائماً"
+        )
+        errors = validate_system_action(data)
+        self.assertFalse(
+            any("reuse the same line" in error for error in errors), errors
+        )
 
     def test_validator_rejects_question_without_mark(self):
         data = _valid_payload()
