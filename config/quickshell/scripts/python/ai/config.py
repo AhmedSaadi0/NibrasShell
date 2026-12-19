@@ -4,11 +4,6 @@ import platform
 import subprocess
 
 import prompt
-from gemini_provider import GeminiProvider
-from local_provider import LocalProvider
-from ollama_provider import OllamaProvider
-from openai_provider import OpenAIProvider
-from openrouter_provider import OpenRouterProvider
 
 # -----------------------------------------------------------------------------
 # 0. التكوينات والإعدادات المسبقة (Presets)
@@ -193,16 +188,24 @@ def get_provider(
     }
 
     if args.provider == "local":
+        from local_provider import LocalProvider
+
         return LocalProvider(**common_args)
 
     if args.provider == "ollama":
+        from ollama_provider import OllamaProvider
+
         common_args["base_url"] = args.base_url
         return OllamaProvider(**common_args)
 
     if args.provider == "gemini":  # or "gemini" in args.model.lower():
+        from gemini_provider import GeminiProvider
+
         return GeminiProvider(**common_args)
 
     if args.provider == "openrouter":
+        from openrouter_provider import OpenRouterProvider
+
         return OpenRouterProvider(**common_args)
 
     # TODO: -> test logic
@@ -211,4 +214,6 @@ def get_provider(
         base_url = "https://api.deepseek.com"
 
     # TODO: -> test logic
+    from openai_provider import OpenAIProvider
+
     return OpenAIProvider(base_url=base_url, **common_args)
