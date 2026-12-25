@@ -13,9 +13,9 @@ from difflib import SequenceMatcher
 
 from ._base import EMOTION_LIST, EMOTIONS, LANGUAGE_RULE
 
-PROMPT_VERSION = "2026-12-10.7"
+PROMPT_VERSION = "2026-12-24.1"
 
-MAX_WORDS = 12
+MAX_WORDS = 30
 ARRAY_COUNT = 10
 
 SINGLE_KEYS: tuple[str, ...] = (
@@ -91,7 +91,7 @@ FORMAT_IDS = _INITIAL_FORMAT_SET | _SUSTAINED_FORMAT_SET
 _SAFETY = (
     "Never use fire, death, panic, or fake-emergency language. "
     "For RAM and temperature, state the real risk; the user persona controls the "
-    "delivery style (calm, dramatic, funny, or sarcastic). RAM at 100% can freeze "
+    "delivery style and voice. RAM at 100% can freeze "
     "the system; sustained high heat can shorten hardware life. The warning must "
     "stay clear in every style."
 )
@@ -177,6 +177,101 @@ def build_schema() -> str:
     return "\n".join(lines)
 
 
+_VOICE_PRIORITY_TEXT = (
+    "For voice, humor, phrasing, length, and sentence count, the Active Persona ALWAYS wins. "
+    "Never override it with default assistant tone or example phrasing. "
+    "Only strict JSON schema, factual accuracy, and safety rules take precedence."
+)
+
+_WORD_CAP_RULE = (
+    f"- Each `text` is one line, max {MAX_WORDS} words (a generous anti-ramble safety cap "
+    "only, not a style rule). Length, rhythm, phrasing and sentence style come from the "
+    "Active Persona."
+)
+_RULE_FORMATS = (
+    "- Initial arrays must use each initial format exactly once; sustained arrays must use "
+    "each sustained format exactly once. Never repeat a format inside an array."
+)
+_RULE_QUESTION_LOG = (
+    "- A `question` line must include ? or ؟. A `fake_log` line must look like a log line "
+    "and include a colon."
+)
+_RULE_NO_PATTERN = "- Never repeat the same sentence pattern or opening."
+_RULE_RELATE = "- Each line must relate to its key."
+_RULE_SUSTAINED_ONGOING = (
+    "- `*_sustained` lines describe a condition that is still ongoing, not a first alert."
+)
+_RULE_SUSTAINED_NO_REUSE = (
+    "- Sustained arrays must not reuse or paraphrase lines from the corresponding initial "
+    "array; the shared one_liner and diagnosis formats must use different wording and angle."
+)
+_RULE_VOICE = (
+    "- The Active Persona defines voice, humor, length and rhythm. The warning content and "
+    "safety rules are mandatory in every voice; humor or drama must not hide the warnings."
+)
+_RULE_EMOTION = f"- Each `emotion` must be one of: {EMOTION_LIST}"
+_RULE_RAW_JSON = "- RAW JSON ONLY. No markdown, no commentary."
+_RULE_UI_NUMBERS = (
+    "- The UI appends the percentage/temperature and duration after the text. Do not invent "
+    "or repeat those numbers."
+)
+_RULE_NO_COMMANDS = "- No shell commands and no fake diagnostics."
+
+_RULE_CPU = (
+    "- cpu_alerts / cpu_alerts_sustained: workload and effort; no hardware warning needed. "
+    "Sustained lines must differ in wording from cpu_alerts, not paraphrase them."
+)
+_RULE_RAM = (
+    "- ram_alerts: every line must clearly state that memory is high/full, and must include "
+    "one concrete risk or action. Rotate the focus across lines: slowdown, freeze, swapping, "
+    "too many tabs, background apps, memory leak, closing unused apps, freeing memory, "
+    "restarting a heavy app, checking the top memory consumer. Do not repeat the same "
+    "risk/action phrase in multiple lines; never say everything is fine."
+)
+_RULE_RAM_SUSTAINED = (
+    "- ram_alerts_sustained: every line must state that memory is still high and the risk "
+    "persists, with one concrete action from the same list but different wording from "
+    "ram_alerts. Do not repeat a phrase used in ram_alerts."
+)
+_RULE_TEMP = (
+    "- temp_alerts: every line must make the heat situation clear with a different heat "
+    "signal; never reuse the same heat clause in more than one line. Rotate: heat rising, fan "
+    "noise, airflow check, thermal throttling as a possible effect, ambient heat, cooling pad, "
+    "reducing load, checking vents, monitoring. Do not assert a specific cause such as dust, "
+    "blockage, or fan failure; describe the heat and the possible effect, not a diagnosis. "
+    "Each line carries a heat signal plus a risk or action."
+)
+_RULE_TEMP_SUSTAINED = (
+    "- temp_alerts_sustained: every line must make clear the heat is ongoing and include a "
+    "long-term hardware strain warning, but phrase both differently each time. Rotate: "
+    "long-term component strain, reduced performance/thermal throttling as a possibility, "
+    "cooling working hard, ambient heat, sustained load, checking ventilation, reducing load, "
+    "hardware lifespan. Do not assert a specific cause such as dust, blockage, or fan failure; "
+    "suggest a precautionary check, not a diagnosis. Do not reuse a heat or risk clause from "
+    "temp_alerts."
+)
+_RULE_TEMP_OPENING = (
+    "- In temp_alerts_sustained, never start more than one line with the same word or "
+    "two-word opening; vary the first word of every line."
+)
+_RULE_UNDERSTATEMENT = (
+    "- In ram_alerts and temp_alerts, `understatement` must be clearly ironic and include the "
+    "real risk; `sarcasm` and `one_liner` must still carry the warning."
+)
+
+
+def _battery_rule(battery_save_keys: str) -> str:
+    return (
+        f"- Battery keys: each of {battery_save_keys} MUST include BOTH a save action "
+        "(احفظ / أنقذ / خذ نسخة) and a shutdown/session-loss phrase "
+        "(قد ينطفئ النظام / قد تفقد الجلسة / قد تنقطع الجلسة); do not split them across keys. "
+        "At 15 and 8 use 'may'; at 3 the warning can be firmer. Vary both the save phrasing "
+        "and the risk phrasing; never reuse the same warning clause or save phrase. All other "
+        "battery keys must only ask for the charger or note low energy; they must not mention "
+        "shutdown or losing the session. Never mention the percentage in the text."
+    )
+
+
 def build_prompt() -> str:
     battery_save_keys = ", ".join(
         f"battery_{level}" for level in BATTERY_SAVE_WARNING_LEVELS
@@ -184,6 +279,9 @@ def build_prompt() -> str:
     lines = [
         "### ROLE",
         "{USER_PERSONA}",
+        "",
+        "### VOICE PRIORITY",
+        _VOICE_PRIORITY_TEXT,
         "",
         "### LANGUAGE",
         LANGUAGE_RULE,
@@ -219,29 +317,29 @@ def build_prompt() -> str:
         *(f"- {format_id}" for format_id in SUSTAINED_FORMATS),
         "",
         "### RULES",
-        f"- Each `text` is one short line, max {MAX_WORDS} words.",
-        "- Initial arrays must use each initial format exactly once; sustained arrays must use each sustained format exactly once. Never repeat a format inside an array.",
-        "- A `question` line must include ? or ؟. A `fake_log` line must look like a log line and include a colon.",
-        "- Never repeat the same sentence pattern or opening.",
-        "- Each line must relate to its key.",
-        "- `*_sustained` lines describe a condition that is still ongoing, not a first alert.",
-        "- Sustained arrays must not reuse or paraphrase lines from the corresponding initial array; the shared one_liner and diagnosis formats must use different wording and angle.",
+        _WORD_CAP_RULE,
+        _RULE_FORMATS,
+        _RULE_QUESTION_LOG,
+        _RULE_NO_PATTERN,
+        _RULE_RELATE,
+        _RULE_SUSTAINED_ONGOING,
+        _RULE_SUSTAINED_NO_REUSE,
         f"- {_SAFETY}",
-        f"- Each `emotion` must be one of: {EMOTION_LIST}",
-        "- RAW JSON ONLY. No markdown, no commentary.",
+        _RULE_EMOTION,
+        _RULE_RAW_JSON,
         "",
         "### CATEGORY CONTENT RULES",
-        f"- Battery keys: each of {battery_save_keys} MUST include BOTH a save action (احفظ / أنقذ / خذ نسخة) and a shutdown/session-loss phrase (قد ينطفئ النظام / قد تفقد الجلسة / قد تنقطع الجلسة); do not split them across keys. At 15 and 8 use 'may'; at 3 the warning can be firmer. Vary both the save phrasing and the risk phrasing; never reuse the same warning clause or save phrase. All other battery keys must only ask for the charger or note low energy; they must not mention shutdown or losing the session. Never mention the percentage in the text.",
-        "- cpu_alerts / cpu_alerts_sustained: workload and effort; no hardware warning needed. Sustained lines must differ in wording from cpu_alerts, not paraphrase them.",
-        "- ram_alerts: every line must clearly state that memory is high/full, and must include one concrete risk or action. Rotate the focus across lines: slowdown, freeze, swapping, too many tabs, background apps, memory leak, closing unused apps, freeing memory, restarting a heavy app, checking the top memory consumer. Do not repeat the same risk/action phrase in multiple lines; never say everything is fine.",
-        "- ram_alerts_sustained: every line must state that memory is still high and the risk persists, with one concrete action from the same list but different wording from ram_alerts. Do not repeat a phrase used in ram_alerts.",
-        "- temp_alerts: every line must make the heat situation clear with a different heat signal; never reuse the same heat clause in more than one line. Rotate: heat rising, fan noise, airflow check, thermal throttling as a possible effect, ambient heat, cooling pad, reducing load, checking vents, monitoring. Do not assert a specific cause such as dust, blockage, or fan failure; describe the heat and the possible effect, not a diagnosis. Each line carries a heat signal plus a risk or action.",
-        "- temp_alerts_sustained: every line must make clear the heat is ongoing and include a long-term hardware strain warning, but phrase both differently each time. Rotate: long-term component strain, reduced performance/thermal throttling as a possibility, cooling working hard, ambient heat, sustained load, checking ventilation, reducing load, hardware lifespan. Do not assert a specific cause such as dust, blockage, or fan failure; suggest a precautionary check, not a diagnosis. Do not reuse a heat or risk clause from temp_alerts.",
-        "- In temp_alerts_sustained, never start more than one line with the same word or two-word opening; vary the first word of every line.",
-        "- In ram_alerts and temp_alerts, `understatement` must be clearly ironic and include the real risk; `sarcasm` and `one_liner` must still carry the warning.",
-        "- The user persona controls the voice (calm, dramatic, funny, sarcastic). The warning content is mandatory in every voice; humor or drama must not hide it.",
-        "- The UI appends the percentage/temperature and duration after the text. Do not invent or repeat those numbers.",
-        "- No shell commands and no fake diagnostics.",
+        _battery_rule(battery_save_keys),
+        _RULE_CPU,
+        _RULE_RAM,
+        _RULE_RAM_SUSTAINED,
+        _RULE_TEMP,
+        _RULE_TEMP_SUSTAINED,
+        _RULE_TEMP_OPENING,
+        _RULE_UNDERSTATEMENT,
+        _RULE_VOICE,
+        _RULE_UI_NUMBERS,
+        _RULE_NO_COMMANDS,
         "",
         "### OUTPUT",
         build_schema(),
@@ -250,6 +348,133 @@ def build_prompt() -> str:
 
 
 SYSTEM_ACTION_PROMPT = build_prompt()
+
+BATTERY_KEYS: tuple[str, ...] = tuple(f"battery_{level}" for level in BATTERY_LEVELS)
+
+ALL_KEYS: tuple[str, ...] = SINGLE_KEYS + BATTERY_KEYS + ARRAY_KEYS
+
+# One huge completion (~100 objects) takes minutes on local models and gets cut
+# by provider gateways (HTTP 502). Each group is generated by its own request
+# and merged back into the exact same JSON object.
+BATCH_GROUPS: tuple[tuple[str, ...], ...] = (
+    SINGLE_KEYS + BATTERY_KEYS,
+    ("charging", "discharging"),
+    ("cpu_alerts", "cpu_alerts_sustained"),
+    ("ram_alerts", "ram_alerts_sustained"),
+    ("temp_alerts", "temp_alerts_sustained"),
+)
+
+
+def _batch_schema(keys: tuple[str, ...]) -> str:
+    lines = ["{"]
+    for key in keys:
+        if key in ARRAY_KEYS:
+            lines.append(f'  "{key}": [{_item_schema(True)} x{ARRAY_COUNT}],')
+        else:
+            lines.append(f'  "{key}": {_item_schema()},')
+    lines[-1] = lines[-1].rstrip(",")
+    lines.append("}")
+    return "\n".join(lines)
+
+
+def _build_batch_prompt(keys: tuple[str, ...]) -> str:
+    has_initial_arrays = any(
+        key in ARRAY_KEYS and not key.endswith("_sustained") for key in keys
+    )
+    has_sustained_arrays = any(key.endswith("_sustained") for key in keys)
+    has_arrays = any(key in ARRAY_KEYS for key in keys)
+    has_battery = any(key.startswith("battery_") for key in keys)
+    battery_save_keys = ", ".join(
+        key for key in keys if key in {f"battery_{level}" for level in BATTERY_SAVE_WARNING_LEVELS}
+    )
+
+    lines = [
+        "### ROLE",
+        "{USER_PERSONA}",
+        "",
+        "### VOICE PRIORITY",
+        _VOICE_PRIORITY_TEXT,
+        "",
+        "### LANGUAGE",
+        LANGUAGE_RULE,
+        "",
+        "### TASK",
+        (
+            "Return one raw JSON object containing ONLY the keys listed below. "
+            "Keys that are not listed must not appear."
+        ),
+        "",
+        "Keys:",
+        *(
+            f"- {key} ({ARRAY_COUNT} objects)" if key in ARRAY_KEYS else f"- {key}"
+            for key in keys
+        ),
+    ]
+    if has_initial_arrays:
+        lines += [
+            "",
+            "Initial formats:",
+            *(f"- {format_id}" for format_id in INITIAL_FORMATS),
+        ]
+    if has_sustained_arrays:
+        lines += [
+            "",
+            "Sustained formats:",
+            *(f"- {format_id}" for format_id in SUSTAINED_FORMATS),
+        ]
+    lines += [
+        "",
+        "### RULES",
+        _WORD_CAP_RULE,
+    ]
+    if has_arrays:
+        lines.append(_RULE_FORMATS)
+    if has_initial_arrays:
+        lines.append(_RULE_QUESTION_LOG)
+    lines += [
+        _RULE_NO_PATTERN,
+        _RULE_RELATE,
+    ]
+    if has_sustained_arrays:
+        lines.append(_RULE_SUSTAINED_ONGOING)
+    if has_initial_arrays and has_sustained_arrays:
+        lines.append(_RULE_SUSTAINED_NO_REUSE)
+    lines += [
+        f"- {_SAFETY}",
+        _RULE_EMOTION,
+        _RULE_RAW_JSON,
+        "",
+        "### CATEGORY CONTENT RULES",
+    ]
+    if has_battery:
+        lines.append(_battery_rule(battery_save_keys))
+    if "cpu_alerts" in keys or "cpu_alerts_sustained" in keys:
+        lines.append(_RULE_CPU)
+    if "ram_alerts" in keys:
+        lines.append(_RULE_RAM)
+    if "ram_alerts_sustained" in keys:
+        lines.append(_RULE_RAM_SUSTAINED)
+    if "temp_alerts" in keys:
+        lines.append(_RULE_TEMP)
+    if "temp_alerts_sustained" in keys:
+        lines.append(_RULE_TEMP_SUSTAINED)
+        lines.append(_RULE_TEMP_OPENING)
+    if "ram_alerts" in keys or "temp_alerts" in keys:
+        lines.append(_RULE_UNDERSTATEMENT)
+    lines += [
+        _RULE_VOICE,
+        _RULE_UI_NUMBERS,
+        _RULE_NO_COMMANDS,
+        "",
+        "### OUTPUT",
+        _batch_schema(keys),
+    ]
+    return "\n".join(lines)
+
+
+def build_batch_prompts() -> list[tuple[tuple[str, ...], str]]:
+    """Return (keys, prompt) pairs that together cover ALL_KEYS exactly once."""
+    return [(keys, _build_batch_prompt(keys)) for keys in BATCH_GROUPS]
 
 
 def _normalize(text: str) -> str:

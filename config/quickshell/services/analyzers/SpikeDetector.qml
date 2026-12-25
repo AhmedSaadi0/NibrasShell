@@ -10,7 +10,7 @@ QtObject {
     property DiagnosticsCollector diagnosticsCollector
     property EventStore eventStore
 
-    property real tempHighThreshold: Math.max(1, App.tempHighThreshold || 85)
+    property real tempHighThreshold: Math.max(1, App.tempHighThreshold)
 
     function checkCpuSpike(prev, curr) {
         if (prev < 0)
@@ -157,7 +157,7 @@ QtObject {
         console.info(`[SpikeDetector] Sending spike analysis for ${type} event ${eventId}`);
         console.info(`[SpikeDetector] Spike payload:\n${_safePrettyJson(payload)}`);
 
-        AiService.sendRequest(App.scripts.python.callSpikeAnalysisAi, ["--message", JSON.stringify(payload)], function (data) {
+        AiService.sendRequest({ preset: "spike_analyze", message: JSON.stringify(payload) }, function (data) {
             eventStore.applySpikeAnalysis(eventId, data);
         }, function (errorMessage) {
             eventStore.applySpikeAnalysis(eventId, {

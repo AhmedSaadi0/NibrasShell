@@ -434,4 +434,18 @@ PanelWindow {
             }
         }
     }
+
+    // Error message lives outside mainContainer: all mainContainer children stay
+    // at opacity 0 while hasTheme is false (e.g. when the path contract fails).
+    Text {
+        anchors.centerIn: parent
+        width: parent.width * 0.8
+        visible: App.pathsError !== ""
+        text: App.pathsError
+        color: "#ff6b6b"
+        font.pixelSize: 16
+        wrapMode: Text.Wrap
+        horizontalAlignment: Text.AlignHCenter
+        z: 10
+    }
 }

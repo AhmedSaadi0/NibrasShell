@@ -9,6 +9,7 @@ ColumnLayout {
     id: root
 
     property bool isExpanded: false
+    property string eventType: ""
     property bool isLoading: false
     property string aiTitle: ""
     property int aiConfidence: 0
@@ -111,7 +112,7 @@ ColumnLayout {
         spacing: 6
 
         Text {
-            text: qsTr("Forensic Analysis")
+            text: root.eventType === "AI" ? qsTr("Failure Details") : qsTr("Forensic Analysis")
             font.pixelSize: theme.typography.small - 1
             font.bold: true
             color: theme.colors.onSurfaceVariant
@@ -137,6 +138,7 @@ ColumnLayout {
     // --- السبب الجذري + العملية + التأثير الحراري (لوحة موحدة) ---
     EventInsightPanel {
         Layout.fillWidth: true
+        eventType: root.eventType
         isLoading: root.isLoading
         rootCause: root.aiRootCause
         processName: root.aiProcessName
@@ -151,6 +153,7 @@ ColumnLayout {
 
     // --- الإجراءات المقترحة ---
     ColumnLayout {
+        visible: root.eventType !== "AI"
         Layout.fillWidth: true
         spacing: 6
 

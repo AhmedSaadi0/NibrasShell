@@ -5,12 +5,18 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import sys
 import time
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import psutil
+
+_python_root = str(Path(__file__).resolve().parent.parent)
+if _python_root not in sys.path:
+    sys.path.insert(0, _python_root)
+import xdg_paths  # noqa: E402
 
 
 def get_vnstat_daily(interface, start_date_str, end_date_str):
@@ -701,7 +707,12 @@ def parse_args():
 
 
 def default_db_path():
-    return os.path.expanduser("~/.cache/nibrasshell/network_usage/live_usage.sqlite")
+    return str(
+        xdg_paths.xdg_data_home()
+        / "nibrasshell"
+        / "network_usage"
+        / "live_usage.sqlite"
+    )
 
 
 if __name__ == "__main__":

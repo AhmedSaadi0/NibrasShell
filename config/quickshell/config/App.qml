@@ -11,19 +11,35 @@ Singleton {
     id: root
 
     readonly property string mainPath: Quickshell.shellDir
-    readonly property var homePath: mainPath.split(".")[0]
-    readonly property var configFilePath: homePath + ".nibrasshell.json"
     readonly property string assetsPath: mainPath + "/assets"
     readonly property string bashScriptsPath: mainPath + "/scripts"
     readonly property string wallpapersPath: assetsPath + "/wallpapers"
-    readonly property string cacheFolderPath: homePath + ".cache/nibrasshell"
-    readonly property string downloadedWallpapersPath: cacheFolderPath + "/wallpapers"
-    readonly property string themeCacheFilePath: cacheFolderPath + "/theme.json"
-    readonly property string todoFilePath: cacheFolderPath + "/todo.json"
-    readonly property string themeCacheFolderPath: cacheFolderPath + "/themes/"
     readonly property string pythonScriptsPath: mainPath + "/scripts/python"
-    readonly property string pythonPath: cacheFolderPath + "/venv/bin/python"
     readonly property var stdlibPython: ["python3"]
+
+    // Paths are populated from the migrate_xdg.py JSON contract before any
+    // consumer is allowed to read or write files.
+    property bool pathsReady: false
+    property string pathsError: ""
+    property string xdgMode: ""
+    property string pythonPathSource: ""
+
+    property string xdgConfigHome: ""
+    property string xdgDataHome: ""
+    property string xdgCacheHome: ""
+    property string configFolderPath: ""
+    property string dataFolderPath: ""
+    property string cacheFolderPath: ""
+    property string configFilePath: ""
+    property string themeFilePath: ""
+    property string userThemesFolderPath: ""
+    property string todoFilePath: ""
+    property string networkUsageDbPath: ""
+    property string downloadedWallpapersPath: ""
+    property string videoWallpapersDir: ""
+    property string depthMasksPath: ""
+    property string systemActionsCachePath: ""
+    property string pythonPath: ""
 
     property var availableGeminiMusicModels: []
     property var availableGeminiWeatherModels: []
@@ -140,14 +156,171 @@ Singleton {
         root.config.setMultiple(dataObject);
     }
 
+    function defaultValue(key) {
+        return root.config.defaultValue(key);
+    }
+
     // -------------------------------------------------------------------------
     Component.onCompleted: {
-        // Native process execution: never route OS commands through Hyprland IPC.
-        // (Hyprland >= 0.56 Lua wraps dispatch payloads in Lua -> `exec ...` is a syntax error.)
-        // NOTE: list form — the {command:[...]} object form throws TypeError
-        // on Quickshell 0.3.0 (verified by probe).
-        Quickshell.execDetached(["mkdir", "-p", cacheFolderPath]);
-        Quickshell.execDetached(["mkdir", "-p", themeCacheFolderPath]);
+        migrationTimeout.restart();
+        migrateProcess.running = true;
+    }
+
+    readonly property var _requiredPathKeys: [
+        "configHome", "dataHome", "cacheHome", "configDir", "dataDir", "cacheDir",
+        "configFile", "themeFile", "userThemesDir", "todoFile", "networkDbPath",
+        "downloadedWallpapersDir", "videoWallpapersDir", "depthMasksDir",
+        "systemActionsCacheFile", "pythonPath", "pythonPathSource"
+    ]
+
+    property string _migrationStdout: ""
+    property string _migrationStderr: ""
+    property bool _migrationStdoutFinished: false
+    property bool _migrationStderrFinished: false
+    property bool _migrationExited: false
+    property int _migrationExitCode: -1
+    property bool _migrationSettled: false
+
+    function _cleanPathValue(value) {
+        if (typeof value !== "string")
+            return "";
+        if (value === "/")
+            return "/";
+        return value.replace(/\/+$/, "");
+    }
+
+    function _validateContract(obj) {
+        if (!obj || typeof obj !== "object" || Array.isArray(obj))
+            return "contract is not an object";
+        const required = [
+            "status", "mode", "errors", "warnings", "migrated",
+            "paths", "legacyPaths", "markerWritten", "markerPath"
+        ];
+        for (let i = 0; i < required.length; i++) {
+            if (obj[required[i]] === undefined)
+                return "missing key: " + required[i];
+        }
+        if (["ok", "warnings", "errors"].indexOf(obj.status) === -1)
+            return "invalid status: " + obj.status;
+        if (obj.mode !== "xdg" && obj.mode !== "legacy")
+            return "invalid mode: " + obj.mode;
+        if (!Array.isArray(obj.errors) || !Array.isArray(obj.warnings) || !Array.isArray(obj.migrated))
+            return "errors/warnings/migrated must be arrays";
+        if (!obj.paths || typeof obj.paths !== "object" || Array.isArray(obj.paths))
+            return "paths must be an object";
+        if (!obj.legacyPaths || typeof obj.legacyPaths !== "object" || Array.isArray(obj.legacyPaths))
+            return "legacyPaths must be an object";
+        const sections = [obj.paths, obj.legacyPaths];
+        for (let s = 0; s < sections.length; s++) {
+            for (let k = 0; k < root._requiredPathKeys.length; k++) {
+                const key = root._requiredPathKeys[k];
+                if (typeof sections[s][key] !== "string")
+                    return `missing or invalid path key: ${key}`;
+            }
+        }
+        return "";
+    }
+
+    function _applyPathValues(obj) {
+        root.xdgConfigHome = _cleanPathValue(obj.configHome);
+        root.xdgDataHome = _cleanPathValue(obj.dataHome);
+        root.xdgCacheHome = _cleanPathValue(obj.cacheHome);
+        root.configFolderPath = _cleanPathValue(obj.configDir);
+        root.dataFolderPath = _cleanPathValue(obj.dataDir);
+        root.cacheFolderPath = _cleanPathValue(obj.cacheDir);
+        root.configFilePath = _cleanPathValue(obj.configFile);
+        root.themeFilePath = _cleanPathValue(obj.themeFile);
+        root.userThemesFolderPath = _cleanPathValue(obj.userThemesDir);
+        root.todoFilePath = _cleanPathValue(obj.todoFile);
+        root.networkUsageDbPath = _cleanPathValue(obj.networkDbPath);
+        root.downloadedWallpapersPath = _cleanPathValue(obj.downloadedWallpapersDir);
+        root.videoWallpapersDir = _cleanPathValue(obj.videoWallpapersDir);
+        root.depthMasksPath = _cleanPathValue(obj.depthMasksDir);
+        root.systemActionsCachePath = _cleanPathValue(obj.systemActionsCacheFile);
+        root.pythonPath = _cleanPathValue(obj.pythonPath);
+        root.pythonPathSource = obj.pythonPathSource || "";
+    }
+
+    function _applyMigrationResult(rawText) {
+        let obj;
+        try {
+            obj = JSON.parse(rawText);
+        } catch (e) {
+            const msg = "XDG path contract is not valid JSON: " + e;
+            console.error("[App] " + msg);
+            root.pathsError = msg;
+            return;
+        }
+
+        const validationError = root._validateContract(obj);
+        if (validationError !== "") {
+            const msg = "XDG path contract invalid: " + validationError;
+            console.error("[App] " + msg);
+            root.pathsError = msg;
+            return;
+        }
+
+        for (let i = 0; i < obj.warnings.length; i++)
+            console.warn("[App] XDG migration warning: " + obj.warnings[i]);
+
+        const useLegacy = obj.status === "errors" || obj.mode === "legacy";
+        if (useLegacy) {
+            root._applyPathValues(obj.legacyPaths);
+            root.xdgMode = "legacy";
+            const summary = obj.errors.length > 0
+                ? obj.errors.join("; ")
+                : "XDG migration failed; using legacy paths";
+            root.pathsError = summary;
+            console.warn("[App] XDG migration failed, using legacy paths: " + summary);
+        } else {
+            root._applyPathValues(obj.paths);
+            root.xdgMode = "xdg";
+            root.pathsError = "";
+        }
+
+        root.pathsReady = true;
+        if (root.config)
+            Qt.callLater(() => root.config.reloadFromDisk());
+    }
+
+    function _tryFinishMigration() {
+        if (root._migrationSettled)
+            return;
+        if (!root._migrationExited || !root._migrationStdoutFinished || !root._migrationStderrFinished)
+            return;
+
+        root._migrationSettled = true;
+        migrationTimeout.stop();
+
+        const stderrText = (root._migrationStderr || "").trim();
+        if (stderrText !== "") {
+            const limited = stderrText.length > 2000
+                ? stderrText.slice(stderrText.length - 2000)
+                : stderrText;
+            console.warn("[App] migrate_xdg stderr: " + limited);
+        }
+
+        if (root._migrationExitCode !== 0) {
+            const detail = stderrText !== "" ? ": " + stderrText.slice(0, 300) : "";
+            const msg = `XDG migration process failed (exit ${root._migrationExitCode})${detail}`;
+            console.error("[App] " + msg);
+            root.pathsError = msg;
+            return;
+        }
+
+        root._applyMigrationResult(root._migrationStdout || "");
+    }
+
+    function _finalizeMigrationStreams() {
+        if (!root._migrationStdoutFinished) {
+            root._migrationStdout = migrateStdout.text.toString();
+            root._migrationStdoutFinished = true;
+        }
+        if (!root._migrationStderrFinished) {
+            root._migrationStderr = migrateStderr.text.toString();
+            root._migrationStderrFinished = true;
+        }
+        root._tryFinishMigration();
     }
 
     readonly property QtObject modelsManager: QtObject {
@@ -159,6 +332,10 @@ Singleton {
         function refreshAll() {
             if (manager.isLoading)
                 return;
+            if (!root.pathsReady || root.pythonPath === "") {
+                console.warn("Skipping AI model refresh: paths not ready or python missing.");
+                return;
+            }
 
             console.info("Starting to refresh AI models...");
             manager.isLoading = true;
@@ -288,7 +465,7 @@ Singleton {
             readonly property string liveUsage: root.pythonScriptsPath + "/network/live_usage.py"
 
             // AI
-            readonly property string mainAI: root.pythonScriptsPath + "/ai/main.py"
+            readonly property string aiService: root.pythonScriptsPath + "/ai/service.py"
             readonly property string listGemini: root.pythonScriptsPath + "/ai/list-gemini.py"
 
             readonly property string getClipboard: root.pythonScriptsPath + "/get_clipboard.py"
@@ -309,14 +486,14 @@ Singleton {
             readonly property var diskUsageCommand: [pythonPath, diskUsage]
 
             readonly property var dynamicM3Command: [...stdlibPython, dynamicM3]
-            readonly property var scanWallpapersCommand: [pythonPath, scanWallpapers, "--themes_cache_dir", root.themeCacheFolderPath, "--shell_dir", root.mainPath]
+            readonly property var scanWallpapersCommand: [pythonPath, scanWallpapers, "--themes_dir", root.userThemesFolderPath, "--shell_dir", root.mainPath]
             readonly property var rembgOverylayWallpaperCommand: [pythonPath, rembgOverylayWallpaper]
             readonly property var opencvOverylayWallpaperCommand: [pythonPath, opencvOverylayWallpaper]
             readonly property var removeUnusedCachedOverlayImagesCommand: [pythonPath, removeUnusedCachedOverlayImages]
 
             readonly property var listWifiCommand: [pythonPath, listWifi]
-            readonly property var liveUsageCommand: [pythonPath, liveUsage]
-            readonly property var dataUsageCommand: [pythonPath, dataUsage]
+            readonly property var liveUsageCommand: [pythonPath, liveUsage, "--db-path", root.networkUsageDbPath]
+            readonly property var dataUsageCommand: [pythonPath, dataUsage, "--db-path", root.networkUsageDbPath]
             readonly property var connectWifiCommand: [pythonPath, connectWifi]
             readonly property var applyKonsoleProfileOpenSessionsCommand: [pythonPath, applyKonsoleProfileOpenSessions]
             // Integration settings commands
@@ -327,20 +504,6 @@ Singleton {
             readonly property var listKonsoleProfilesCommand: [pythonPath, listKonsoleProfiles]
             readonly property var listGtkThemesCommand: [pythonPath, listGtkThemes]
             readonly property var listCursorThemesCommand: [pythonPath, listCursorThemes]
-
-            readonly property var initialAiCommand: [pythonPath, mainAI, "--preferred_language", root.aiPreferredLanguage, "--provider", aiProvider]
-
-            readonly property var callBootAnalysisAi: [...initialAiCommand, "--api_key", (root.systemAiApiKey !== "" ? root.systemAiApiKey : root.aiApiKey), "--preset", "boot_analyze", "--json_mode", "--user_persona", root.systemPersona, "--model", root.systemAiModel]
-            readonly property var callBootSolutionAi: [...initialAiCommand, "--api_key", (root.systemAiApiKey !== "" ? root.systemAiApiKey : root.aiApiKey), "--preset", "boot_solution", "--json_mode", "--user_persona", root.systemPersona, "--model", root.systemAiModel]
-            readonly property var callSpikeAnalysisAi: [...initialAiCommand, "--api_key", (root.systemAiApiKey !== "" ? root.systemAiApiKey : root.aiApiKey), "--preset", "spike_analyze", "--json_mode", "--user_persona", root.systemPersona, "--model", root.systemAiModel]
-            readonly property var callWeatherAi: [...initialAiCommand, "--api_key", (root.weatherAiApiKey !== "" ? root.weatherAiApiKey : root.aiApiKey), "--preset", "weather", "--user_persona", root.weatherPersona, "--model", root.weatherAiModel]
-            readonly property var callMusicAi: [...initialAiCommand, "--api_key", (root.musicAiApiKey !== "" ? root.musicAiApiKey : root.aiApiKey), "--preset", "music", "--user_persona", root.musicPersona, "--model", root.musicAiModel]
-            readonly property var callIdleCapsuleAi: [...initialAiCommand, "--api_key", (root.systemAiApiKey !== "" ? root.systemAiApiKey : root.aiApiKey), "--preset", "idle_capsule", "--json_mode", "--model", root.systemAiModel]
-            readonly property var callIdleCapsuleHoverBulkAi: [...callIdleCapsuleAi, "--message_key", "idle_capsule_bulk"]
-            readonly property var callIdleCapsuleHoverStartupAi: [...callIdleCapsuleAi, "--message_key", "idle_capsule_startup"]
-            readonly property var callTodoAi: [...initialAiCommand, "--api_key", (root.systemAiApiKey !== "" ? root.systemAiApiKey : root.aiApiKey), "--preset", "todo", "--json_mode", "--user_persona", root.todoPersona, "--model", root.systemAiModel]
-            readonly property var callSystemActionAi: [...initialAiCommand, "--api_key", (root.systemAiApiKey !== "" ? root.systemAiApiKey : root.aiApiKey), "--preset", "system_action", "--json_mode", "--user_persona", root.systemReactionPersona, "--model", root.systemAiModel]
-            readonly property var callColorPaletteAi: [...initialAiCommand, "--api_key", (root.systemAiApiKey !== "" ? root.systemAiApiKey : root.aiApiKey), "--preset", "color_palette", "--json_mode", "--user_persona", root.systemPersona, "--model", root.systemAiModel]
         }
 
         readonly property QtObject bash: QtObject {
@@ -354,7 +517,7 @@ Singleton {
             readonly property var deviceTempretureCommand: ["sh", "-c", deviceTempreture]
 
             function downloadWallpaperCommand(destPath, url) {
-                return ["sh", "-c", "mkdir -p '" + root.downloadedWallpapersPath + "' && curl -s -L -o '" + destPath + "' '" + url + "'"];
+                return ["curl", "-s", "-L", "-o", destPath, url];
             }
         }
     }
@@ -375,6 +538,10 @@ Singleton {
             console.warn(`Skipping empty command: ${description}`);
             return;
         }
+        if (commandArray[0] === "" || commandArray[0] === null || commandArray[0] === undefined) {
+            console.warn(`Skipping command with missing executable: ${description}`);
+            return;
+        }
         console.info("[App] [dispatchCommand] " + description + " -> " + commandArray.join(' '));
         // Verbatim argv via list form (no shell): builders must supply raw
         // values with NO shell quoting. The {command:[...]} object form throws
@@ -383,6 +550,49 @@ Singleton {
         // becomes "JF"). Builders needing shell features (~, globs) must wrap
         // themselves as ["sh","-c","..."].
         Quickshell.execDetached(commandArray);
+    }
+
+    Timer {
+        id: migrationTimeout
+        interval: 300000
+        repeat: false
+        onTriggered: {
+            if (root._migrationSettled)
+                return;
+            root._migrationSettled = true;
+            console.error("[App] XDG migration timed out");
+            root.pathsError = "XDG migration timed out after 300 seconds";
+            migrateProcess.running = false;
+        }
+    }
+
+    Process {
+        id: migrateProcess
+        command: ["/usr/bin/env", "python3", root.pythonScriptsPath + "/migrate_xdg.py"]
+
+        stdout: StdioCollector {
+            id: migrateStdout
+            onStreamFinished: {
+                root._migrationStdout = this.text.toString();
+                root._migrationStdoutFinished = true;
+                root._tryFinishMigration();
+            }
+        }
+
+        stderr: StdioCollector {
+            id: migrateStderr
+            onStreamFinished: {
+                root._migrationStderr = this.text.toString();
+                root._migrationStderrFinished = true;
+                root._tryFinishMigration();
+            }
+        }
+
+        onExited: (exitCode, exitStatus) => {
+            root._migrationExitCode = exitCode;
+            root._migrationExited = true;
+            Qt.callLater(() => root._finalizeMigrationStreams());
+        }
     }
 
     Process {

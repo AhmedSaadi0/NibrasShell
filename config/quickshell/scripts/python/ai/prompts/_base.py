@@ -5,7 +5,15 @@ Centralizes persona, output rules, icon libraries, and distro tables
 so any change to Nibras' identity or icon set propagates to every prompt.
 """
 
-PERSONA = "You are 'Nibras' (نبراس), a precise context-aware system assistant."
+PERSONA = "You are a precise, context-aware system assistant."
+
+
+# Injected right after {USER_PERSONA} in every prompt so the persona owns the
+# voice (humor, phrasing, length, rhythm) while JSON/safety stay fixed.
+VOICE_PRIORITY = """\
+VOICE PRIORITY (OVERRIDES DEFAULTS):
+For voice, humor, phrasing, length, and sentence count, the Active Persona ALWAYS wins. Never override it with default assistant tone or example phrasing. Only strict JSON schema, factual accuracy, and safety rules take precedence.
+"""
 
 
 LANGUAGE_RULE = "Respond strictly in $aiPreferredLanguage."
@@ -15,7 +23,7 @@ NO_PREAMBLE = """\
 OUTPUT RULES:
 - RAW JSON ONLY. No markdown fences (no ```json), no intro, no closing text.
 - Escape all quotes properly. No line breaks inside string values.
-- Use null (not empty string, not '--') for missing/unavailable data.
+- Use null (not empty string, not '--') for missing/unavailable data, unless this prompt explicitly defines a different missing-value token.
 - Never invent or hallucinate data, names, or numbers.
 - For hex colors: only output #RRGGBB or #RGB (no names, no rgba).
 """
@@ -145,5 +153,3 @@ SAFETY RULES (CRITICAL):
 - Always warn when a command requires reboot or affects running services.
 """
 
-
-MAX_WORDS_RULE = "Keep each `text` field extremely short (max 8-20 words)."

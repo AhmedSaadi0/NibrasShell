@@ -17,6 +17,7 @@ M3GroupBox {
     // --- حالة البيانات ---
     property bool isLoading: true
     property bool isReady: false
+    property string _baseline: ""
 
     // دوال مساعدة لاستدعاء أبعاد وخطوط الثيم بسرعة
     function dim(k, d) {
@@ -53,8 +54,21 @@ M3GroupBox {
     function refresh() {
         isLoading = true;
         syncFromConfig(); // هذا السطر هو المهم
+        try {
+            _baseline = JSON.stringify(serializeData());
+        } catch (e) {
+            _baseline = "";
+        }
         isReady = true;
         isLoading = false;
+    }
+
+    function isDirty() {
+        try {
+            return JSON.stringify(serializeData()) !== _baseline;
+        } catch (e) {
+            return false;
+        }
     }
 
     // حفظ البيانات
@@ -74,7 +88,22 @@ M3GroupBox {
         // نفترض أن App.updateConfigMultiple هي الدالة المستخدمة للحفظ
         App.updateConfigMultiple(dataToSave);
 
+        try {
+            _baseline = JSON.stringify(dataToSave);
+        } catch (e) {}
+
         root.saveChanges();
+    }
+
+    Connections {
+        target: App.config
+        function onSettingsLoaded() {
+            if (!root.isReady || root.isLoading)
+                return;
+            if (root.isDirty())
+                return;
+            root.refresh();
+        }
     }
 
     // عند اكتمال التحميل، قم بجلب البيانات

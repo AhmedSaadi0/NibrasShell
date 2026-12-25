@@ -36,7 +36,32 @@ Singleton {
         cooldownManager.spikeCooldownMs = App.resourceAlertCooldownMs;
         cooldownManager.procSpikeCooldownMs = App.resourceAlertCooldownMs;
         cooldownManager.procAlertCooldownMs = App.resourceAlertCooldownMs;
-        spikeDetector.tempHighThreshold = Math.max(1, App.tempHighThreshold || 85);
+        spikeDetector.tempHighThreshold = Math.max(1, App.tempHighThreshold);
+    }
+
+    function logAiFailure(details) {
+        eventStore.logAiFailure(details);
+    }
+
+    Connections {
+        target: AiService
+
+        function onRequestFailed(requestId, preset, errorMessage, details) {
+            var info = {};
+            if (details && typeof details === "object") {
+                for (var key in details)
+                    info[key] = details[key];
+            }
+            if (!info.request_id)
+                info.request_id = requestId;
+            if (!info.preset)
+                info.preset = preset;
+            if (!info.error)
+                info.error = errorMessage;
+            if (!info.timestamp)
+                info.timestamp = new Date().toISOString();
+            eventStore.logAiFailure(info);
+        }
     }
 
     Connections {

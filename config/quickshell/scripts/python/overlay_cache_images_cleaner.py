@@ -3,6 +3,13 @@
 import argparse
 import json
 import os
+import pathlib
+import sys
+
+_python_root = str(pathlib.Path(__file__).resolve().parent)
+if _python_root not in sys.path:
+    sys.path.insert(0, _python_root)
+import xdg_paths  # noqa: E402
 
 
 def clean_up_images(json_folder_path, images_folder_path):
@@ -72,10 +79,13 @@ def clean_up_images(json_folder_path, images_folder_path):
 # هذا الجزء من الكود يعمل عند تشغيل السكربت مباشرةً
 if __name__ == "__main__":
 
-    # تحديد المسارات الافتراضية بشكل ديناميكي بناءً على مجلد المستخدم الحالي
-    home_dir = os.path.expanduser("~")
-    default_json_path = os.path.join(home_dir, ".cache/nibrasshell/themes/")
-    default_images_path = os.path.join(home_dir, ".cache/nibrasshell/")
+    # تحديد المسارات الافتراضية بشكل ديناميكي بناءً على مسارات XDG
+    default_json_path = str(
+        xdg_paths.xdg_config_home() / "nibrasshell" / "themes"
+    )
+    default_images_path = str(
+        xdg_paths.xdg_data_home() / "nibrasshell" / "depth_masks"
+    )
 
     # إعداد محلل وسائط سطر الأوامر لاستقبال المدخلات
     parser = argparse.ArgumentParser(

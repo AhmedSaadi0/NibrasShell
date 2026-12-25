@@ -24,7 +24,7 @@ QtObject {
     readonly property real ramHighThreshold: App.ramHighLoadThreshold / 100.0
     readonly property bool isCpuHigh: cpuUsage >= cpuHighThreshold
     readonly property bool isRamHigh: ramUsage >= ramHighThreshold
-    readonly property real tempHighThreshold: Math.max(1, App.tempHighThreshold || 85)
+    readonly property real tempHighThreshold: Math.max(1, App.tempHighThreshold)
     readonly property real tempResetThreshold: Math.max(0, tempHighThreshold - 3)
 
     property real cpuMaxTemp: 0.0
@@ -272,7 +272,7 @@ QtObject {
 
     property Process _hardwareMonitorProc: Process {
         command: App.scripts.python.systemMonitorCommand
-        running: true
+        running: App.pathsReady && App.pythonPath !== ""
 
         stdout: SplitParser {
             onRead: data => {

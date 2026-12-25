@@ -148,6 +148,8 @@ Item {
 
                         eventId: model.eventId
                         eventType: model.type
+                        aiSource: model.aiSource || ""
+                        eventTitle: model.eventTitle || ""
                         eventValue: model.value
                         eventSeverity: model.severity
                         eventTime: model.timestamp

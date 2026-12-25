@@ -203,6 +203,10 @@ Singleton {
     function _flushPendingIcons() {
         if (!root.currentTheme)
             return;
+        if (!App.pathsReady || App.pythonPath === "") {
+            console.warn("[IconService] Skipping icon resolve: paths not ready or python missing");
+            return;
+        }
 
         let uncachedIcons = [];
         for (let i = 0; i < root.pendingIcons.length; i++) {

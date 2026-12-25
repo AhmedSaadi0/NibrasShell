@@ -4,11 +4,14 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import "root:/themes"
+import "root:/config/ConstValues.js" as C
 
 Item {
     id: root
 
     property string eventType
+    property string aiSource: ""
+    property string eventTitle: ""
     property string eventValue
     property string eventSeverity
     property string eventTime
@@ -16,6 +19,37 @@ Item {
     property color stateColor
 
     readonly property var theme: ThemeManager.selectedTheme
+
+    // أيقونة حسب نوع الحدث: فشل الطلبات تأخذ أيقونة المصدر، وغيره أيقونته الخاصة
+    readonly property string eventGlyph: {
+        if (eventType === "CPU")
+            return "";
+        if (eventType === "RAM")
+            return "";
+        if (eventType === "TEMP")
+            return "";
+        if (eventType === "AI")
+            return aiFailureGlyph;
+        return "";
+    }
+
+    // أيقونة فشل الطلب حسب المصدر (preset أو requestId)
+    readonly property string aiFailureGlyph: {
+        const kind = C.aiSourceKind(root.aiSource);
+        if (kind === "weather")
+            return "󰅟";
+        if (kind === "todo")
+            return "󰅎";
+        if (kind === "boot_analysis" || kind === "boot_solutions")
+            return "";
+        if (kind === "action")
+            return "󱁤";
+        if (kind === "music")
+            return "";
+        if (kind === "idle_responses")
+            return "󱚡";
+        return "";
+    }
 
     implicitHeight: headerRow.implicitHeight
 
@@ -35,7 +69,7 @@ Item {
             border.color: Qt.rgba(theme.colors.onSurfaceVariant.r, theme.colors.onSurfaceVariant.g, theme.colors.onSurfaceVariant.b, 0.12)
             Text {
                 anchors.centerIn: parent
-                text: (eventType === "CPU") ? "" : (eventType === "RAM") ? "" : (eventType === "TEMP") ? "" : ""
+                text: root.eventGlyph
                 font.family: theme.typography.iconFont
                 font.pixelSize: 18
                 color: stateColor
@@ -52,7 +86,7 @@ Item {
                 Layout.fillWidth: true
 
                 Text {
-                    text: eventType + " Spike"
+                    text: eventTitle !== "" ? eventTitle : (eventType + " Spike")
                     color: theme.colors.secondary
                     font.family: theme.typography.bodyFont
                     font.pixelSize: theme.typography.small + 2
@@ -80,7 +114,7 @@ Item {
             }
 
             Text {
-                text: qsTr("Value") + ": " + eventValue
+                text: eventType === "AI" ? eventValue : (qsTr("Value") + ": " + eventValue)
                 color: theme.colors.onSurfaceVariant
                 font.family: theme.typography.bodyFont
                 font.pixelSize: theme.typography.small + 1

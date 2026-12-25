@@ -4,6 +4,12 @@ import os
 import subprocess
 import sys
 from datetime import date, datetime
+from pathlib import Path
+
+_python_root = str(Path(__file__).resolve().parent.parent)
+if _python_root not in sys.path:
+    sys.path.insert(0, _python_root)
+import xdg_paths  # noqa: E402
 
 
 def get_data_usage(interface, start_date_str, end_date_str):
@@ -198,8 +204,11 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if args.mode == "app-breakdown":
-        db_path = args.db_path or os.path.expanduser(
-            "~/.cache/nibrasshell/network_usage/live_usage.sqlite"
+        db_path = args.db_path or str(
+            xdg_paths.xdg_data_home()
+            / "nibrasshell"
+            / "network_usage"
+            / "live_usage.sqlite"
         )
         get_app_breakdown(
             args.interface, args.start_date, args.end_date, db_path, args.top
