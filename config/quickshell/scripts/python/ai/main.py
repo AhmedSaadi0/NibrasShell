@@ -6,9 +6,9 @@ from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Union
 
 import prompt
+from prompts import system_action as system_action_prompts
 
 from config import PRESETS, REQUEST_TIMEOUT_S, get_provider
-from prompts import system_action as system_action_prompts
 
 try:
     from json_repair import repair_json

@@ -1,7 +1,6 @@
 from base_provider import LLMProvider
 from openai import OpenAI
 
-
 _FORMAT_MARKERS = ("response_format", "json_object", "structured", "unsupported format")
 
 

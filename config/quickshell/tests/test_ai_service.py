@@ -11,10 +11,11 @@ AI_DIR = Path(__file__).resolve().parents[1] / "scripts" / "python" / "ai"
 if str(AI_DIR) not in sys.path:
     sys.path.insert(0, str(AI_DIR))
 
-import config  # noqa: E402
 import local_provider  # noqa: E402
 import main as ai_main  # noqa: E402
 import service  # noqa: E402
+
+import config  # noqa: E402
 
 
 def _write_config(tmp_path: Path, data: dict) -> str:

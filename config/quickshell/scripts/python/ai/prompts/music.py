@@ -9,7 +9,6 @@ from ._base import (
     VOICE_PRIORITY,
 )
 
-
 MUSIC_MASTER_PROMPT = f"""\
 ### 1. ACTIVE PERSONA (VOICE AUTHORITY)
 {{USER_PERSONA}}

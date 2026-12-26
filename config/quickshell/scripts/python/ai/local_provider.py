@@ -54,7 +54,7 @@ class LocalProvider(LLMProvider):
             "temperature": getattr(self, "temperature", 0.7),
             # إلغاء مرحلة thinking في المودل المحلي (Strata / llama.cpp)
             # حتى لا تُهدر آلاف التوكنات قبل إنتاج JSON المطلوب.
-            "chat_template_kwargs": {"enable_thinking": True},
+            "chat_template_kwargs": {"enable_thinking": False},
             # "top_p": 0.9,
             # "max_tokens": 4096,
             "stream": False,

@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import main as ai_main
+
 from config import REQUEST_TIMEOUT_S, resolve_preset_request
 
 _parent_dir = str(Path(__file__).resolve().parent.parent)
