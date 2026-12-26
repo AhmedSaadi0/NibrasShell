@@ -48,7 +48,6 @@ Singleton {
     //  كل اقتراح يُسجَّل مع حالته: pending / opened / played
     // ============================================================
     property var suggestionLog: []
-    property var _aiHistory: []
     readonly property int maxSuggestionLog: 12
     readonly property int suggestionExpiryMinutes: 45
 
@@ -119,7 +118,7 @@ Singleton {
     //  الذكاء الاصطناعي
     // ============================================================
     function analyzeWithAI(isResumeContext) {
-        if (!App.scripts.python || !App.scripts.python.callMusicAi)
+        if (!App.scripts.python || !App.scripts.python.aiService)
             return;
 
         // تجهيز بيانات السياق
@@ -189,10 +188,7 @@ ${suggestionFeedback}
         // =========================================================
         // الاتصال عبر AiService
         // =========================================================
-        const command = App.scripts.python.callMusicAi;
-        const args = ["--message", message];
-
-        AiService.sendRequest(command, args, function (data) {
+        AiService.sendRequest({ preset: "music", message: message }, function (data) {
             // تجاهل الرد المتأخر إذا تغيرت الأغنية أو صدر طلب أحدث
             if (requestId !== root._requestSeq || root.fullInfo !== currentSongInfo) {
                 console.info("[MusicService] Ignoring stale AI response for:", currentSongInfo);
@@ -221,14 +217,7 @@ ${suggestionFeedback}
             }
         }, function (errorMessage) {
             console.error("[MusicService] AI Failed via Gateway: " + errorMessage);
-        }, "MusicService", 2, {
-            // ذاكرة المحادثة: يشارك الذكاء الاصطناعي اقتراحاته السابقة وتعليقاتنا
-            history: JSON.stringify(root._aiHistory),
-            historyCap: App.musicAiHistoryTurns,
-            onHistoryUpdated: function (newHistory) {
-                root._aiHistory = newHistory;
-            }
-        });
+        }, "MusicService", 2);
     }
 
     // ============================================================

@@ -57,6 +57,25 @@ class MainValidationTest(unittest.TestCase):
         self.assertIn("[Validator] Quality warnings:", stderr.getvalue())
         self.assertIn("battery_3: missing save-work marker", stderr.getvalue())
 
+    def test_invalid_json_response_is_failure(self):
+        provider = _FakeProvider("not a json answer")
+        stderr = io.StringIO()
+        with (
+            mock.patch.object(ai_main, "get_provider", return_value=provider),
+            contextlib.redirect_stderr(stderr),
+        ):
+            envelope = ai_main.execute_request(
+                {
+                    "message": "test",
+                    "preset": "system_action",
+                    "json_mode": True,
+                    "preferred_language": "Arabic",
+                }
+            )
+
+        self.assertFalse(envelope["success"], envelope)
+        self.assertIn("JSON parsing failed", envelope["error"])
+
 
 if __name__ == "__main__":
     unittest.main()

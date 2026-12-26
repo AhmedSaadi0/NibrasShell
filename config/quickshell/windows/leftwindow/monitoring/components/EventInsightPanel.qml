@@ -8,6 +8,7 @@ Rectangle {
     id: root
 
     property bool isLoading: false
+    property string eventType: ""
     property string rootCause: ""
     property string processName: ""
     property string processBehavior: ""
@@ -75,7 +76,7 @@ Rectangle {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("Root Cause")
+                        text: root.eventType === "AI" ? qsTr("Failure Summary") : qsTr("Root Cause")
                         font.family: theme.typography.bodyFont
                         font.pixelSize: theme.typography.small + 1
                         font.bold: true
@@ -129,7 +130,7 @@ Rectangle {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: qsTr("Process")
+                        text: root.eventType === "AI" ? qsTr("Request") : qsTr("Process")
                         font.family: theme.typography.bodyFont
                         font.pixelSize: theme.typography.small + 1
                         font.bold: true

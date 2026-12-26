@@ -184,7 +184,7 @@ QtObject {
         console.info("[AiThemeAssistant] Sending request to AI service...");
         aiBusy = true;
 
-        AiService.sendRequest(App.scripts.python.callColorPaletteAi, ["--message", JSON.stringify(payload)], function (data) {
+        AiService.sendRequest({ preset: "color_palette", message: JSON.stringify(payload) }, function (data) {
             aiBusy = false;
 
             const reply = data && data.reply ? data.reply.toString().trim() : qsTr("No response.");

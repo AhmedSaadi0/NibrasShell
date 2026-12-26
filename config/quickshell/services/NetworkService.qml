@@ -68,6 +68,12 @@ Singleton {
     }
 
     function syncTimers(runImmediate = false) {
+        if (!App.pathsReady) {
+            wifiScanTimer.running = false;
+            liveSamplingTimer.running = false;
+            historyRefreshTimer.running = false;
+            return;
+        }
         wifiScanTimer.running = root.isMenuOpen;
         liveSamplingTimer.running = root.shouldCollectLiveSamples();
         historyRefreshTimer.running = root.shouldCollectHistory();
@@ -116,6 +122,8 @@ Singleton {
     }
 
     function scanWifi() {
+        if (!App.pathsReady || App.pythonPath === "")
+            return;
         if (wifiScannerProcess.running)
             return;
 
@@ -153,6 +161,8 @@ Singleton {
     }
 
     function runWifiAction(fullCommand, closeLeftbar) {
+        if (!App.pathsReady || App.pythonPath === "")
+            return;
         if (wifiActionProcess.running)
             return;
 
@@ -162,6 +172,8 @@ Singleton {
     }
 
     function refreshDataUsage() {
+        if (!App.pathsReady || App.pythonPath === "")
+            return;
         if (!dataUsageProcess.running) {
             dataUsageProcess.command = Utils.Helper.wifiDataUsageCommand({
                 wifiInterface: root.wifiInterface
@@ -181,6 +193,8 @@ Singleton {
     }
 
     function refreshLiveUsage() {
+        if (!App.pathsReady || App.pythonPath === "")
+            return;
         if (liveUsageProcess.running)
             return;
 
@@ -202,6 +216,13 @@ Singleton {
         }
     }
 
+    Connections {
+        target: App
+        function onPathsReadyChanged() {
+            root.syncTimers();
+        }
+    }
+
     function setHistoryDateRange(hours, startDate, endDate) {
         root.historyStartDate = startDate;
         root.historyEndDate = endDate;
@@ -212,6 +233,8 @@ Singleton {
     }
 
     function refreshHistoryUsage() {
+        if (!App.pathsReady || App.pythonPath === "")
+            return;
         if (historyUsageProcess.running)
             return;
 
@@ -497,7 +520,7 @@ Singleton {
         id: historyRefreshTimer
         interval: 30000
         repeat: true
-        running: true
+        running: false
         onTriggered: root.refreshHistoryUsage()
     }
 }

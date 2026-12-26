@@ -56,7 +56,8 @@ Item {
     property real requiredHeight: {
         const minHeight = ThemeManager.selectedTheme.dimensions.barWidgetsHeight;
 
-        const eyesH = (EyeController.currentEmotion === "idle" || "music") ? 0 : (aiEyes.implicitHeight + 20);
+        // const eyesH = (EyeController.currentEmotion === "idle" || EyeController.currentEmotion === "music") ? 0 : (aiEyes.implicitHeight + 20);
+        const eyesH = 0;
 
         var contentH = 0;
         if (showInfo && CapsuleManager.changeHeight) {

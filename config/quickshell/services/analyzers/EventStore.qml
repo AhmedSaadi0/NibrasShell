@@ -17,6 +17,7 @@ QtObject {
         eventsModel.insert(0, {
             eventId: eventId,
             type: type,
+            aiSource: "",
             value: type === "TEMP" ? `${currentValue}°C` : `${currentValue}%`,
             severity: severity,
             timestamp: _formatTime(new Date()),
@@ -70,6 +71,64 @@ QtObject {
             const sev = data.severity.toUpperCase();
             eventsModel.setProperty(idx, "severity", sev === "INFO" ? "NORMAL" : sev);
         }
+    }
+
+    function logAiFailure(details) {
+        if (!details || typeof details !== "object")
+            return;
+
+        const eventId = "ai_" + Date.now() + "_" + (_eventCounter++);
+        const requestId = details.request_id || details.id || "unknown";
+        const preset = details.preset || "";
+        const errorType = details.error_type || "error";
+        const errorText = details.error || "Unknown error";
+        const provider = details.provider || "unknown";
+        const model = details.model || "unknown";
+        const timeoutS = (details.timeout_s !== undefined && details.timeout_s !== null)
+            ? (details.timeout_s + "s") : "-";
+        const elapsed = (details.elapsed_ms !== undefined && details.elapsed_ms !== null)
+            ? (details.elapsed_ms + " ms") : "-";
+        const label = preset || requestId;
+        const severity = errorType === "timeout" ? "CRITICAL" : "WARNING";
+
+        eventsModel.insert(0, {
+            eventId: eventId,
+            type: "AI",
+            aiSource: label,
+            eventTitle: "AI Request Failed",
+            value: label + " · " + errorType,
+            severity: severity,
+            timestamp: _formatFailureTimestamp(details.timestamp),
+            aiAnalysis: errorText,
+            aiTitle: label + " failed",
+            aiNarrative: errorText,
+            aiRootCause: "Provider: " + provider + " | Model: " + model + " | Timeout: " + timeoutS,
+            aiConfidence: 0,
+            aiThermalRisk: "",
+            aiThermalDetails: "",
+            aiProcessName: "Request: " + requestId,
+            aiProcessBehavior: "Preset: " + (preset || "-") + " | Error: " + errorType + " | Elapsed: " + elapsed,
+            aiActions: [],
+            isLoading: false,
+            aiModel: model
+        });
+
+        _trimEventsModel();
+    }
+
+    function _formatFailureTimestamp(iso) {
+        const dt = iso ? new Date(iso) : new Date();
+        const valid = !isNaN(dt.getTime());
+        const d = valid ? dt : new Date();
+        const now = new Date();
+        const pad = n => n.toString().padStart(2, "0");
+        const hms = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+        const sameDay = d.getFullYear() === now.getFullYear()
+            && d.getMonth() === now.getMonth()
+            && d.getDate() === now.getDate();
+        if (sameDay)
+            return hms;
+        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + hms;
     }
 
     function _findEventIndex(eventId) {

@@ -1,6 +1,7 @@
 // windows/leftwindow/monitoring/components/DiskRow.qml
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls
 
 import "root:/themes"
 
@@ -16,6 +17,9 @@ RowLayout {
     // =========================================================================
     property string mount: "/"
     property real percent: 0
+    property real usedGb: 0
+    property real freeGb: 0
+    property real totalGb: 0
 
     Layout.fillWidth: true
     Layout.preferredHeight: 30
@@ -72,5 +76,26 @@ RowLayout {
         font.pixelSize: ThemeManager.selectedTheme.typography.small
         color: ThemeManager.selectedTheme.colors.onSurfaceVariant
         horizontalAlignment: Text.AlignRight
+    }
+
+    // --- المستخدم / الفارغ بالجيجابايت ---
+    Text {
+        id: sizeText
+        Layout.preferredWidth: 100
+
+        text: root.usedGb.toFixed(1) + " / " + root.freeGb.toFixed(1) + " GB"
+        font.pixelSize: ThemeManager.selectedTheme.typography.small
+        color: ThemeManager.selectedTheme.colors.onSurfaceVariant
+        horizontalAlignment: Text.AlignRight
+
+        ToolTip.visible: sizeHover.hovered
+        ToolTip.text: qsTr("Used: %1 GB · Free: %2 GB · Total: %3 GB")
+            .arg(root.usedGb.toFixed(1))
+            .arg(root.freeGb.toFixed(1))
+            .arg((root.totalGb > 0 ? root.totalGb : root.usedGb + root.freeGb).toFixed(1))
+
+        HoverHandler {
+            id: sizeHover
+        }
     }
 }

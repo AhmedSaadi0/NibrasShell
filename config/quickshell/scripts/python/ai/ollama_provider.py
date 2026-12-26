@@ -11,6 +11,7 @@ class OllamaProvider(LLMProvider):
         temperature=0.7,
         json_mode=False,
         base_url=None,
+        timeout=600,
     ):
         super().__init__(
             api_key,
@@ -18,16 +19,21 @@ class OllamaProvider(LLMProvider):
             system_instruction,
             temperature,
             json_mode,
+            timeout,
         )
 
-        # إذا لم يتم تمرير host، نستخدم الافتراضي
-        self.host = base_url or "https://ollama.com"
+        # إذا لم يتم تمرير host، نستخدم السحابة عند وجود مفتاح أو المحلي بدونه
+        self.host = base_url or (
+            "https://ollama.com" if self.api_key else "http://127.0.0.1:11434"
+        )
 
         headers = {}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
 
-        self.client = Client(host=self.host, headers=headers)
+        self.client = Client(
+            host=self.host, headers=headers, timeout=self.timeout
+        )
 
     def generate(self, message, history):
         # تجهيز الرسائل (Messages List)
@@ -54,7 +60,7 @@ class OllamaProvider(LLMProvider):
                 options={
                     "temperature": self.temperature,
                 },
-                format="json" if self.json_mode else "",
+                format="json" if self.json_mode else None,
                 stream=False,  # يجب أن يكون False ليتوافق مع main.py
                 # TODO: في المستقبل ادعم الرد المباشر
             )
