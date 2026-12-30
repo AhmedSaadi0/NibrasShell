@@ -44,6 +44,8 @@ Item {
 
     // حفظ الثيم الحالي للكاش
     function saveToCache(themeInstance, fileName, notify = false) {
+        if (!App.pathsReady)
+            return;
         if (!themeInstance)
             return;
 
@@ -58,7 +60,7 @@ Item {
         }
 
         // كتابة الملف
-        cacheFile.path = App.themeCacheFolderPath + `/${fileName}.json`;
+        cacheFile.path = App.userThemesFolderPath + "/" + fileName + ".json";
         cacheFile.signalToCall = "apply";
         cacheFile.setText(JSON.stringify(data, null, 2));
 
@@ -154,6 +156,8 @@ Item {
     }
 
     function removeKeysFromCache(themeName, keysToRemove, currentCacheContent) {
+        if (!App.pathsReady)
+            return;
         if (!keysToRemove || !Array.isArray(keysToRemove)) {
             console.error("[Reset] Error: keysToRemove is invalid or not an array:", keysToRemove);
             return;
@@ -193,7 +197,7 @@ Item {
             }
 
             try {
-                const filePath = App.themeCacheFolderPath + `/${themeName}.json`;
+                const filePath = App.userThemesFolderPath + "/" + themeName + ".json";
                 cacheFile.path = filePath;
                 cacheFile.signalToCall = "removeCache";
                 cacheFile.setText(JSON.stringify(json, null, 2));

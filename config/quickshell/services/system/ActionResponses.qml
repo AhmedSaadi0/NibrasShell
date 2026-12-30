@@ -15,11 +15,8 @@ QtObject {
 
     property var _responseRotationState: ({})
     property var _fallbackRotationState: ({})
-    property bool _fetchInFlight: false
-    property bool _fetchedThisSession: false
-    property int _retryCount: 0
 
-    readonly property string _cachePath: App.cacheFolderPath + "/system_actions.json"
+    readonly property string _cachePath: App.systemActionsCachePath
 
     readonly property var _fallbackLines: ({
             cpu_alerts: [
@@ -124,6 +121,8 @@ QtObject {
     }
 
     function _loadCache() {
+        if (!App.pathsReady)
+            return;
         if (root._isUsable(root.systemActionResponses))
             return;
 
@@ -163,6 +162,8 @@ QtObject {
     }
 
     function _saveCache() {
+        if (!App.pathsReady)
+            return;
         if (!root._isUsable(root.systemActionResponses))
             return;
 
@@ -172,66 +173,34 @@ QtObject {
         }, null, 2));
     }
 
+    // طلب واحد كبير عند كل إقلاع (توليد جديد دائمًا) — الطابور والانتظار في الباكند
     function fetchSystemActionMessages() {
-        if (root._fetchInFlight || root._fetchedThisSession)
+        if (!App.pathsReady || App.pythonPath === "") {
+            console.warn("[ActionResponses] Skipping fetch: paths not ready or python missing");
             return;
-
-        root._fetchInFlight = true;
+        }
         console.info("[ActionResponses] Fetching system action responses from AI...");
-        const extraArgs = ["--message", "Generate system action responses"];
-        AiService.sendRequest(App.scripts.python.callSystemActionAi, extraArgs, function (data) {
-            root._fetchInFlight = false;
-            root._fetchedThisSession = true;
-
+        AiService.sendRequest({
+            preset: "system_action",
+            message: "Generate system action responses"
+        }, function (data) {
             if (root._isUsable(data)) {
                 root.systemActionResponses = data;
                 root.systemActionResponsesReady = true;
-                root._retryCount = 0;
-                retryTimer.stop();
                 root._saveCache();
                 console.info("[ActionResponses] System action responses loaded successfully.");
             } else {
                 root.systemActionResponsesReady = root._isUsable(root.systemActionResponses);
                 console.warn("[ActionResponses] Invalid response; keeping cache/fallbacks.");
-                root._retryIfNeeded();
             }
         }, function (errorMessage) {
-            root._fetchInFlight = false;
-            root._fetchedThisSession = true;
             root.systemActionResponsesReady = root._isUsable(root.systemActionResponses);
             console.error("[ActionResponses] Failed to load system action responses:", errorMessage);
-            root._retryIfNeeded();
         }, "SystemActions", 0);
     }
 
-    function _retryIfNeeded() {
-        if (root._retryCount >= 1)
-            return;
-        root._retryCount += 1;
-        retryTimer.start();
-    }
-
     function retrySystemActionMessages() {
-        retryTimer.stop();
-        root._fetchedThisSession = false;
-        root._retryCount = 0;
         root.fetchSystemActionMessages();
-    }
-
-    property Timer retryTimer: Timer {
-        interval: 20000
-        repeat: false
-        onTriggered: {
-            root._fetchedThisSession = false;
-            root.fetchSystemActionMessages();
-        }
-    }
-
-    property Timer _fetchTimer: Timer {
-        interval: 5000
-        running: true
-        repeat: false
-        onTriggered: root.fetchSystemActionMessages()
     }
 
     property Connections _settingsConnections: Connections {
@@ -239,13 +208,6 @@ QtObject {
         function onSettingsLoaded() {
             root._loadCache();
         }
-    }
-
-    property Timer _cacheRetryTimer: Timer {
-        interval: 3000
-        running: true
-        repeat: false
-        onTriggered: root._loadCache()
     }
 
     property var cacheFile: FileView {
@@ -256,5 +218,20 @@ QtObject {
         onSaveFailed: error => console.error("[ActionResponses] Cache save failed:", error)
     }
 
-    Component.onCompleted: cacheFile.reload()
+    Component.onCompleted: {
+        if (App.pathsReady) {
+            cacheFile.reload();
+            root.fetchSystemActionMessages();
+        }
+    }
+
+    property Connections _pathsConnections: Connections {
+        target: App
+        function onPathsReadyChanged() {
+            if (App.pathsReady) {
+                cacheFile.reload();
+                root.fetchSystemActionMessages();
+            }
+        }
+    }
 }

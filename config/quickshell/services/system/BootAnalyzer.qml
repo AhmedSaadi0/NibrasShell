@@ -35,7 +35,7 @@ QtObject {
             status_color: root.bootStatusColor
         };
 
-        AiService.sendRequest(App.scripts.python.callBootSolutionAi, ["--message", JSON.stringify(payload)], function (data) {
+        AiService.sendRequest({ preset: "boot_solution", message: JSON.stringify(payload) }, function (data) {
             if (data && data.solutions) {
                 console.info("[BootAnalyzer] Boot solutions received: " + data.solutions.length + " solutions");
                 root.bootSolutionsModel = data.solutions;
@@ -59,10 +59,7 @@ QtObject {
         bootSolutionStatus = "IDLE";
         bootSolutionsModel = [];
 
-        const baseCommand = App.scripts.python.callBootAnalysisAi;
-        const extraArgs = ["--message", "Analyze Boot Logs"];
-
-        AiService.sendRequest(baseCommand, extraArgs, function (data) {
+        AiService.sendRequest({ preset: "boot_analyze", message: "Analyze Boot Logs" }, function (data) {
             if (data && data.title) {
                 console.info("[BootAnalyzer] AI Analysis Received: " + data.title);
 
@@ -86,7 +83,7 @@ QtObject {
         }, function (errorMessage) {
             console.error("[BootAnalyzer] AI Process Error: " + errorMessage);
             root.bootAnalysisStatus = "ERROR";
-        }, "BootDetails", 0);
+        }, "BootDetails", 1);
     }
 
     function retryBootAnalysis() {
@@ -98,10 +95,5 @@ QtObject {
         root.refreshBootDetails();
     }
 
-    property Timer _bootTimer: Timer {
-        interval: 3000
-        running: true
-        repeat: false
-        onTriggered: root.refreshBootDetails()
-    }
+    Component.onCompleted: root.refreshBootDetails()
 }

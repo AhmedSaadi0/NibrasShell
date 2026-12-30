@@ -21,24 +21,24 @@ BaseGeneralSettings {
     // =========================================================
     // Network
     property string localNetworkMonitor: ""
-    property int localNetworkInterval: 1000
+    property int localNetworkInterval: 0
 
     // CPU Alert
     property bool localEnableHighCpuAlert: false
     property bool localPlayCpuAlarmSound: false
-    property int localCpuThreshold: 90
+    property int localCpuThreshold: 0
 
     // RAM Alert
     property bool localEnableHighRamAlert: false
     property bool localPlayRamAlarmSound: false
-    property int localRamThreshold: 90
+    property int localRamThreshold: 0
 
     // Temperature Alert
     property bool localEnableHighTempAlert: false
     property bool localPlayTempAlarmSound: false
-    property int localTempThreshold: 85
+    property int localTempThreshold: 0
 
-    property int localResourceAlertCooldownMinutes: 1
+    property int localResourceAlertCooldownMinutes: 0
 
     // Internal
     ListModel {
@@ -49,22 +49,22 @@ BaseGeneralSettings {
     // 2. المزامنة (Read)
     // =========================================================
     function syncFromConfig() {
-        localNetworkMonitor = App.networkMonitor || "";
-        localNetworkInterval = App.networkInterval || 1000;
+        localNetworkMonitor = App.networkMonitor;
+        localNetworkInterval = App.networkInterval;
 
         localEnableHighCpuAlert = App.enableHighCpuAlert;
         localPlayCpuAlarmSound = App.playCpuAlarmSound;
-        localCpuThreshold = App.cpuHighLoadThreshold || 90;
+        localCpuThreshold = App.cpuHighLoadThreshold;
 
         localEnableHighRamAlert = App.enableHighRamAlert;
         localPlayRamAlarmSound = App.playRamAlarmSound;
-        localRamThreshold = App.ramHighLoadThreshold || 90;
+        localRamThreshold = App.ramHighLoadThreshold;
 
         localEnableHighTempAlert = App.enableHighTempAlert;
         localPlayTempAlarmSound = App.playTempAlarmSound;
-        localTempThreshold = App.tempHighThreshold || 85;
+        localTempThreshold = App.tempHighThreshold;
 
-        localResourceAlertCooldownMinutes = Math.max(1, Math.round((App.resourceAlertCooldownMs || 60000) / 60000));
+        localResourceAlertCooldownMinutes = Math.max(1, Math.round(App.resourceAlertCooldownMs / 60000));
 
         // تحديث قائمة الشبكات عند الفتح
         refreshNetworkList();

@@ -14,6 +14,8 @@ Item {
 
     property string eventId
     property string eventType
+    property string aiSource: ""
+    property string eventTitle: ""
     property string eventValue
     property string eventSeverity
     property string eventTime
@@ -56,7 +58,8 @@ Item {
     readonly property var theme: ThemeManager.selectedTheme
     property bool isCritical: eventSeverity === "CRITICAL"
     property color stateColor: {
-        if (eventSeverity === "CRITICAL")
+        // فشل الطلبات (AI) يظهر دائماً بلون الخطأ
+        if (eventType === "AI" || eventSeverity === "CRITICAL")
             return theme.colors.error;
         if (eventSeverity === "WARNING")
             return theme.colors.secondary;
@@ -129,6 +132,8 @@ Item {
             EventHeader {
                 Layout.fillWidth: true
                 eventType: delegateRoot.eventType
+                aiSource: delegateRoot.aiSource
+                eventTitle: delegateRoot.eventTitle
                 eventValue: delegateRoot.eventValue
                 eventSeverity: delegateRoot.eventSeverity
                 eventTime: delegateRoot.eventTime
@@ -139,6 +144,7 @@ Item {
             // 2. AI Analysis Section (القسم القابل للتمدد - مفصل)
             EventAnalysis {
                 Layout.fillWidth: true
+                eventType: delegateRoot.eventType
                 isExpanded: delegateRoot.isExpanded
                 isLoading: delegateRoot.isLoading
                 aiTitle: delegateRoot.aiTitle

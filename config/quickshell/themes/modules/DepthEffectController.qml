@@ -25,7 +25,11 @@ QtObject {
         backgroundThreshold = 10,
         erodeSize = 10
     }) {
-        const cacheFolderPath = App.cacheFolderPath;
+        if (!App.pathsReady || App.pythonPath === "") {
+            console.warn("[DepthEffectController] Skipping overlay creation: paths not ready or python missing");
+            return;
+        }
+        const cacheFolderPath = App.depthMasksPath;
         const cachedImageName = Utils.Helper.generateRandomString(10);
         const newImagePath = `${cacheFolderPath}/${cachedImageName}.png`;
 
@@ -44,8 +48,12 @@ QtObject {
     }
 
     function cleardUnusedOverlayImages() {
-        const jsonDir = App.themeCacheFolderPath;
-        const imagesDir = App.cacheFolderPath;
+        if (!App.pathsReady || App.pythonPath === "") {
+            console.warn("[DepthEffectController] Skipping cleanup: paths not ready or python missing");
+            return;
+        }
+        const jsonDir = App.userThemesFolderPath;
+        const imagesDir = App.depthMasksPath;
 
         removeUnusedCachedOverlayImagesProcess.command = Utils.Helper.removeUnusedCachedOverlayImages({
             jsonDir: jsonDir,

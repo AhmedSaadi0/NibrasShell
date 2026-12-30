@@ -62,7 +62,18 @@ Singleton {
         onSaveFailed: error => console.error("TodoService: backup save failed: " + error)
     }
 
-    Component.onCompleted: tasksFile.reload()
+    Component.onCompleted: {
+        if (App.pathsReady)
+            tasksFile.reload();
+    }
+
+    Connections {
+        target: App
+        function onPathsReadyChanged() {
+            if (App.pathsReady)
+                tasksFile.reload();
+        }
+    }
 
     // -----------------------------
     // Timers
@@ -261,6 +272,10 @@ Singleton {
     }
 
     function _saveToDisk() {
+        if (!App.pathsReady) {
+            console.warn("TodoService: save skipped - paths not ready");
+            return;
+        }
         if (root.hasLoadError) {
             console.warn("TodoService: save skipped - todo file failed to load");
             return;
@@ -417,7 +432,7 @@ Singleton {
     }
 
     function _refreshAiSummary(isStartup) {
-        if (!App.scripts.python || !App.scripts.python.callTodoAi)
+        if (!App.scripts.python || !App.scripts.python.aiService)
             return;
 
         const seq = ++root._aiRequestSeq;
@@ -428,7 +443,7 @@ Singleton {
         }
 
         const payload = _buildAiPayload();
-        AiService.sendRequest(App.scripts.python.callTodoAi, ["--message", JSON.stringify(payload)], function (data) {
+        AiService.sendRequest({ preset: "todo", message: JSON.stringify(payload) }, function (data) {
             if (seq !== root._aiRequestSeq)
                 return;
 

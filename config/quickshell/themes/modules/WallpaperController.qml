@@ -48,7 +48,16 @@ Item {
     // 3. Lifecycle & Initialization
     // =========================================================
     Component.onCompleted: {
-        refreshAllWallpaperLists();
+        if (App.pathsReady)
+            refreshAllWallpaperLists();
+    }
+
+    Connections {
+        target: App
+        function onPathsReadyChanged() {
+            if (App.pathsReady)
+                root.refreshAllWallpaperLists();
+        }
     }
 
     // =========================================================
@@ -92,28 +101,40 @@ Item {
 
     // -- List Management --
     function refreshLocalWallpapers() {
+        if (!App.pathsReady || App.pythonPath === "")
+            return;
         procLocalWallpapers.command = App.scripts.python.scanWallpapersCommand;
         procLocalWallpapers.running = true;
     }
 
     function refreshDownloadedWallpapers() {
+        if (!App.pathsReady)
+            return;
         procDownloadedWallpapers.command = Utils.Helper.getWallpapersList(App.downloadedWallpapersPath);
         procDownloadedWallpapers.running = true;
     }
 
     function refreshAllWallpaperLists() {
+        if (!App.pathsReady)
+            return;
         refreshLocalWallpapers();
         refreshDownloadedWallpapers();
     }
 
     // -- Wallhaven Actions --
     function searchWallhaven(url) {
+        if (!App.pathsReady)
+            return;
         fetchingWallhavenWallpapersStarted();
         procWallhavenSearch.command = ["curl", "-s", url];
         procWallhavenSearch.running = true;
     }
 
     function downloadWallhaven(id, fileType, url) {
+        if (!App.pathsReady) {
+            console.warn("[WallpaperController] Skipping download: paths not ready");
+            return;
+        }
         const filename = id + "." + fileType.split('/')[1];
         const filePath = App.downloadedWallpapersPath + "/" + filename;
 

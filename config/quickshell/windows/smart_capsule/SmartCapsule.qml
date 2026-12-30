@@ -48,8 +48,9 @@ PanelWindow {
 
     function collapse() {
         stateMode = C.STATE_IDLE;
-        // عند الإغلاق، نطلب من الكرت الداخلي إغلاق طبقة الذكاء الاصطناعي أيضاً
+        // عند الإغلاق، نطلب من الكرت الداخلي إغلاق طبقة الذكاء الاصطناعي وقائمة المشغّلين
         expandedContainer.showAiOverlay = false;
+        expandedContainer.closePlayerList();
     }
 
     NibrasShellShortcut {

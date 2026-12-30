@@ -65,9 +65,9 @@ def get_images_from_dir(directory):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--themes_cache_dir",
+        "--themes_dir",
         required=True,
-        help="Path to cached themes json directory",
+        help="Path to user themes json directory",
     )
     parser.add_argument(
         "--global_dir", required=False, help="Path to global wallpapers"
@@ -81,7 +81,7 @@ def main():
     collected_images = set()
 
     # تحسين المسار المدخل لمجلد الثيمات
-    themes_cache_path = resolve_path(args.themes_cache_dir, args.shell_dir)
+    themes_cache_path = resolve_path(args.themes_dir, args.shell_dir)
     debug(f"Scanning themes in: {themes_cache_path}")
 
     # 1. إضافة المجلد العام للخلفيات

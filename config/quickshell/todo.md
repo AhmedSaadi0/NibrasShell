@@ -114,5 +114,5 @@ _Internal code improvements._
 - [x] Network Manager UI
 - [x] Audio Devices Control
 - [x] Weather Service (Backend)
-- [x] Config File Control (`.nibrasshell.json`)
+- [x] Config File Control (`$XDG_CONFIG_HOME/nibrasshell/config.json`)
 </details>

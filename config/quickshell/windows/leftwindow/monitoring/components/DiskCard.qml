@@ -98,6 +98,9 @@ Item {
                 delegate: DiskRow {
                     mount: model.mount
                     percent: model.percent
+                    usedGb: model.usedGb
+                    freeGb: model.freeGb
+                    totalGb: model.totalGb
 
                     Layout.leftMargin: root.theme.dimensions.menuWidgetsMargin
                     Layout.rightMargin: root.theme.dimensions.menuWidgetsMargin
@@ -175,7 +178,9 @@ Item {
                 disksModel.append({
                     mount: disks[i].mount,
                     percent: disks[i].percent,
-                    freeGb: disks[i].free_gb
+                    usedGb: disks[i].used_gb,
+                    freeGb: disks[i].free_gb,
+                    totalGb: disks[i].total_gb
                 });
             }
         } catch (e) {

@@ -57,6 +57,10 @@ BaseThemeSettings {
     signal createOverlayImageButtonClicked(var data)
 
     function clearUnusedCache() {
+        if (!App.pathsReady || App.pythonPath === "") {
+            console.warn("[DesktopClockSettings] Skipping cache cleanup: paths not ready or python missing");
+            return;
+        }
         ThemeManager.cleardUnusedOverlayImages();
     }
 
@@ -178,6 +182,10 @@ BaseThemeSettings {
             var path = file.toString();
             if (path.startsWith("file://"))
                 path = path.substring(7);
+            if (!App.pathsReady) {
+                console.warn("[DesktopClockSettings] Skipping overlay path apply: paths not ready");
+                return;
+            }
             root.localOverlayPath = path;
             root.applySingleProperty("_desktopClockDepthOverlayPath", path);
         }
@@ -269,6 +277,10 @@ BaseThemeSettings {
                         textPreferredWidth: 4
                         iconPreferredWidth: 1
                         onClicked: {
+                            if (!App.pathsReady || App.pythonPath === "") {
+                                console.warn("[DesktopClockSettings] Skipping overlay creation: paths not ready or python missing");
+                                return;
+                            }
                             const wallpaper = ThemeManager.currentWallpaper;
 
                             const data = {
@@ -348,6 +360,10 @@ BaseThemeSettings {
                         onEditingFinished: {
                             if (root.isLoading)
                                 return;
+                            if (!App.pathsReady) {
+                                console.warn("[DesktopClockSettings] Skipping overlay path apply: paths not ready");
+                                return;
+                            }
                             root.localOverlayPath = text;
                             root.applySingleProperty("_desktopClockDepthOverlayPath", text);
                         }

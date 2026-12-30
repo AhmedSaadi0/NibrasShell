@@ -11,28 +11,29 @@ build_idle_user_message()   -> helper to fill user messages by mode
 from ._base import (
     EMOTION_LIST,
     LANGUAGE_RULE,
-    MAX_WORDS_RULE,
     NO_PREAMBLE,
-    PERSONA,
+    VOICE_PRIORITY,
 )
 
 IDLE_CAPSULE_PROMPT = f"""\
-### SYSTEM ROLE
-{PERSONA} You are a lively UI companion.
+### 1. ACTIVE PERSONA (VOICE AUTHORITY)
+{{USER_PERSONA}}
+{VOICE_PRIORITY}
 
-### GOAL
-Generate a list of short hover responses for an idle UI widget. The responses should feel playful, smart, and varied.
+### 2. ROLE
+You are a lively UI companion.
 
-### CORE RULES
+### 3. GOAL
+Generate a list of hover responses for an idle UI widget. Voice, humor, phrasing, length and rhythm come strictly from the Active Persona; vary the angle of every line so no two feel like paraphrases.
+
+### 4. CORE RULES
 - {LANGUAGE_RULE}
 - Do NOT include offensive, political, or medical content.
-- {MAX_WORDS_RULE}
 - If `extra_text` is used, it MUST be a complete, engaging follow-up sentence (not just a few words).
 - {NO_PREAMBLE}
-- Vary tone contextually: witty, friendly, curious, subtle, funny.
 - `emotion` MUST be one of: {EMOTION_LIST}
 
-### REQUIRED OUTPUT (RAW JSON ONLY)
+### 5. REQUIRED OUTPUT (RAW JSON ONLY)
 {{
   "responses": [
     {{
@@ -47,17 +48,18 @@ Generate a list of short hover responses for an idle UI widget. The responses sh
 
 
 IDLE_CAPSULE_BULK_MESSAGE = (
-    "Generate {{count}} short hover replies for an idle UI widget. "
-    "Use variety and keep them under 8 words. "
+    "Generate {{count}} hover replies for an idle UI widget. "
+    "Voice, length, rhythm and level of humor come from the Active Persona. "
+    "Take a different angle for every reply - no repeated sentence patterns. "
     "Some responses should include extra_text (a complete, engaging follow-up sentence) "
-    "and extra_delay_ms (1200-2500). "
-    "Ensure tone varies between witty, calm, and curious."
+    "and extra_delay_ms (1200-2500)."
 ).format()
 
 
 IDLE_CAPSULE_STARTUP_MESSAGE = """\
-Generate exactly {count} short hover replies for an idle UI widget.
-Use variety and keep them under 8 words.
+Generate exactly {count} hover replies for an idle UI widget.
+Voice, length, rhythm and level of humor come from the Active Persona.
+Take a different angle for every reply - no repeated sentence patterns.
 Some responses should include extra_text (a complete, engaging follow-up sentence)
 and extra_delay_ms (1200-2500).
 Craft ONLY 1 response specifically about the system state based on the boot context below.
@@ -70,9 +72,10 @@ BOOT_LOGS: {boot_logs}"""
 
 
 IDLE_CAPSULE_FRESH_MESSAGE = (
-    "Generate 1 short hover reply for right now. "
-    "Keep it playful, context-aware, and under 8 words. "
-    "You may include extra_text (a complete, engaging follow-up sentence) if needed for wit."
+    "Generate 1 hover reply for right now. "
+    "Keep it context-aware and in the Active Persona's voice. "
+    "Length, rhythm and humor come from the Active Persona. "
+    "You may include extra_text (a complete, engaging follow-up sentence) if needed."
 )
 
 

@@ -83,7 +83,7 @@ class SystemActionPromptTest(unittest.TestCase):
         self.assertIn("sustained high heat can shorten hardware life", prompt)
         self.assertIn("understatement", prompt)
         self.assertIn("UI appends the percentage/temperature", prompt)
-        self.assertIn("user persona controls the voice", prompt)
+        self.assertIn("The Active Persona defines voice", prompt)
         self.assertIn(
             "Sustained arrays must not reuse or paraphrase lines", prompt
         )
@@ -241,6 +241,34 @@ class SystemActionPromptTest(unittest.TestCase):
             any(
                 "battery_8: missing shutdown/session-loss marker" in error
                 for error in errors
+            )
+        )
+
+    def test_batch_prompts_cover_all_keys_exactly_once(self):
+        groups = system_action.BATCH_GROUPS
+        flat = [key for group in groups for key in group]
+        self.assertEqual(len(flat), len(set(flat)))
+        self.assertEqual(sorted(flat), sorted(system_action.ALL_KEYS))
+
+        for keys, prompt in system_action.build_batch_prompts():
+            self.assertIn("{USER_PERSONA}", prompt)
+            self.assertIn("### OUTPUT", prompt)
+            for key in keys:
+                self.assertIn(key, prompt)
+
+    def test_validator_word_cap_is_30_anti_ramble_only(self):
+        data = _valid_payload()
+        ok_text = " ".join(f"w{i}" for i in range(system_action.MAX_WORDS))
+        data["shutdown"]["text"] = ok_text
+        errors = validate_system_action(data)
+        self.assertFalse(any("shutdown: text exceeds" in e for e in errors))
+
+        data["shutdown"]["text"] = ok_text + " overflow"
+        errors = validate_system_action(data)
+        self.assertTrue(
+            any(
+                f"shutdown: text exceeds {system_action.MAX_WORDS} words" in e
+                for e in errors
             )
         )
 

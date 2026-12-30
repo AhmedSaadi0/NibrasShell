@@ -233,6 +233,10 @@ Singleton {
     }
 
     function requestLoadTheme(themeName, forceReload = false) {
+        if (!App.pathsReady) {
+            console.warn("[ThemeManager] Paths not ready; ignoring load request for", themeName);
+            return;
+        }
         if (themeName === themeLoader.currentThemeName && root._initialReady && !forceReload)
             return;
 
@@ -246,7 +250,7 @@ Singleton {
         root._selectedThemeName = themeName;
         root._pendingCacheData = null;
 
-        const cachePath = App.themeCacheFolderPath + `/${themeName}.json`;
+        const cachePath = App.userThemesFolderPath + "/" + themeName + ".json";
 
         // Force file reload logic if path is identical
         if (fileThemeCache.path === cachePath) {
@@ -410,7 +414,20 @@ Singleton {
     // =========================================================
 
     Component.onCompleted: {
-        timerStartup.start();
+        if (App.pathsReady) {
+            fileSessionReader.reload();
+            timerStartup.start();
+        }
+    }
+
+    Connections {
+        target: App
+        function onPathsReadyChanged() {
+            if (App.pathsReady) {
+                fileSessionReader.reload();
+                timerStartup.start();
+            }
+        }
     }
 
     // Delays startup slightly to ensure FileView is ready
@@ -456,12 +473,12 @@ Singleton {
 
     FileView {
         id: fileSessionReader
-        path: App.themeCacheFilePath
+        path: App.themeFilePath
     }
 
     FileView {
         id: fileSessionWriter
-        path: App.themeCacheFilePath
+        path: App.themeFilePath
         watchChanges: false
     }
 

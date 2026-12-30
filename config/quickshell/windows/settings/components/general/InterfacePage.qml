@@ -14,24 +14,22 @@ BaseGeneralSettings {
     title: qsTr("Workspace & Layout")
     icon: ""
     property var theme: page.selectedTheme
-    property string localMenuStyle: C.FLOATING
-    property int localBottomLauncherWidth: 800
-    property int localTopBarActiveWindowMaxWidth: 350
-    property int localTopBarActiveWindowMinWidth: 150
+    property string localMenuStyle: ""
+    property int localBottomLauncherWidth: 0
+    property int localTopBarActiveWindowMaxWidth: 0
+    property int localTopBarActiveWindowMinWidth: 0
     property bool localDynamicWorkspaces: false
     property string localActiveIconsString: ""
     property string localInactiveIconsString: ""
-    readonly property var defaultActiveIcons: ["󰋜", "󰿣", "󰂔", "󰉋", "󱙋", "󰭹", "󱍙", "󰺵", "󱋡", "󰙨"]
-    readonly property var defaultInactiveIcons: ["", "󰿤", "󰂕", "󰉖", "󱙌", "󰻞", "󱍚", "󰺶", "󱋢", "󰤑"]
     readonly property var menuStyleOptions: [qsTr("Floating (Overlay)"), qsTr("Docked - Icons Fixed Left"), qsTr("Docked - Push Content Right")]
     function syncFromConfig() {
-        localMenuStyle = App.menuStyle || C.FLOATING;
-        localBottomLauncherWidth = App.bottomLauncherWidth || 800;
-        localTopBarActiveWindowMaxWidth = App.topBarActiveWindowMaxWidth || 350;
-        localTopBarActiveWindowMinWidth = App.topBarActiveWindowMinWidth || 150;
+        localMenuStyle = App.menuStyle;
+        localBottomLauncherWidth = App.bottomLauncherWidth;
+        localTopBarActiveWindowMaxWidth = App.topBarActiveWindowMaxWidth;
+        localTopBarActiveWindowMinWidth = App.topBarActiveWindowMinWidth;
         localDynamicWorkspaces = App.dynamicWorkspaces;
-        var activeArr = (App.activeWorkspacesIcons && App.activeWorkspacesIcons.length > 0) ? App.activeWorkspacesIcons : defaultActiveIcons;
-        var inactiveArr = (App.inActiveWorkspacesIcons && App.inActiveWorkspacesIcons.length > 0) ? App.inActiveWorkspacesIcons : defaultInactiveIcons;
+        var activeArr = (App.activeWorkspacesIcons && App.activeWorkspacesIcons.length > 0) ? App.activeWorkspacesIcons : App.defaultValue("activeWorkspacesIcons");
+        var inactiveArr = (App.inActiveWorkspacesIcons && App.inActiveWorkspacesIcons.length > 0) ? App.inActiveWorkspacesIcons : App.defaultValue("inActiveWorkspacesIcons");
         localActiveIconsString = activeArr.join(",");
         localInactiveIconsString = inactiveArr.join(",");
     }

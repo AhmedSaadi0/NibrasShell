@@ -13,21 +13,25 @@ hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
 hl.bind(altKey .. " + " .. shiftKey .. " + A", hl.dsp.window.pin(), { description = "Pin window" })
 
 -- Voice control
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd("pactl set-sink-mute 0 toggle"), { description = "Toggle mute" })
+hl.bind(
+	"XF86AudioMute",
+	hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),
+	{ description = "Toggle mute", locked = true }
+)
 hl.bind(
 	"XF86AudioMicMute",
-	hl.dsp.exec_cmd("pactl set-source-mute 0 toggle"),
-	{ description = "Toggle microphone mute" }
+	hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
+	{ description = "Toggle microphone mute", locked = true }
 )
 hl.bind(
 	"XF86AudioRaiseVolume",
-	hl.dsp.exec_cmd("pactl set-sink-volume @DEFAULT_SINK@ +5%"),
-	{ description = "Increase volume" }
+	hl.dsp.exec_cmd("wpctl set-volume --limit 1.0 @DEFAULT_AUDIO_SINK@ 5%+"),
+	{ description = "Increase volume (capped at 100%)", locked = true }
 )
 hl.bind(
 	"XF86AudioLowerVolume",
-	hl.dsp.exec_cmd("pactl set-sink-volume @DEFAULT_SINK@ -5%"),
-	{ description = "Decrease volume" }
+	hl.dsp.exec_cmd("wpctl set-volume --limit 1.0 @DEFAULT_AUDIO_SINK@ 5%-"),
+	{ description = "Decrease volume", locked = true }
 )
 
 -- Media control (nibrasshell globals)

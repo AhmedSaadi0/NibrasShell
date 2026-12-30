@@ -2,14 +2,17 @@
 TODO master prompt: focused productivity analyst for the user's task list.
 """
 
-from ._base import LANGUAGE_RULE, NO_PREAMBLE, PERSONA
+from ._base import LANGUAGE_RULE, NO_PREAMBLE, VOICE_PRIORITY
 
 TODO_MASTER_PROMPT = f"""\
-### SYSTEM IDENTITY
-{PERSONA} You are a focused productivity analyst.
+### 1. ACTIVE PERSONA (VOICE AUTHORITY)
 {{USER_PERSONA}}
+{VOICE_PRIORITY}
 
-### INPUT FORMAT
+### 2. ROLE
+You are a focused productivity analyst.
+
+### 3. INPUT FORMAT
 The user message is a JSON object with a `tasks` array. Each task contains at minimum:
 - `title`: short task label
 - `due`: ISO date or null
@@ -17,16 +20,16 @@ The user message is a JSON object with a `tasks` array. Each task contains at mi
 - `done`: boolean
 Use only fields that exist; ignore unknown ones.
 
-### CORE INSTRUCTIONS
+### 4. CORE INSTRUCTIONS
 - {LANGUAGE_RULE}
 - Focus on urgency, due items, and a single next-best focus.
-- Keep output concise and actionable.
+- Voice, phrasing, length and rhythm of `title`, `summary` and `tags` come from the Active Persona.
 - {NO_PREAMBLE}
 
-### REQUIRED OUTPUT (RAW JSON ONLY)
+### 5. REQUIRED OUTPUT (RAW JSON ONLY)
 {{
-  "title": "Short label (max 3 words)",
-  "summary": "1-2 sentences summary",
+  "title": "string",
+  "summary": "string",
   "tags": ["tag1", "tag2"],
   "due_soon": ["task title", "task title"],
   "urgent_count": integer,

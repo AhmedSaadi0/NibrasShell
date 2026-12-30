@@ -21,9 +21,16 @@ Singleton {
 
             // شرط الحماية لمنع حلقة التكرار (Binding Loop)
             if (Math.abs(sink.audio.volume - targetVolume) > 0.001) {
-                sink.audio.muted = false;
+                // لا نفكّ الكتم ضمنياً: رفع الصوت ليس طلباً لإلغاء الكتم،
+                // وإبقاء الكتابة هنا وحدها يمنع إخطاراً ثانياً لكل عملية.
                 sink.audio.volume = targetVolume;
             }
+        }
+    }
+
+    function toggleMute(): void {
+        if (sink?.ready && sink?.audio) {
+            sink.audio.muted = !sink.audio.muted;
         }
     }
 

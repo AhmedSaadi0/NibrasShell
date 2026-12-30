@@ -112,6 +112,14 @@ Singleton {
         }
     }
 
+    // --- AI ---
+    Connections {
+        target: AiService
+        function onRequestFailed(requestId, preset, errorMessage, details) {
+            root.handleAiRequestFailure(requestId, preset, errorMessage, details);
+        }
+    }
+
     // --- Todo ---
     Connections {
         target: TodoService
@@ -163,6 +171,78 @@ Singleton {
     // ========================================================================
     // 🧠 Core Logic Handlers (Public for Testing)
     // ========================================================================
+
+    // AI request failure notification
+    function _aiRequestLabel(requestId, preset) {
+        const kind = C.aiSourceKind(requestId, preset);
+        switch (kind) {
+        case "action":
+            return qsTr("System Actions");
+        case "boot_analysis":
+            return qsTr("Boot Analysis");
+        case "boot_solutions":
+            return qsTr("Boot Solutions");
+        case "weather":
+            return qsTr("Weather");
+        case "music":
+            return qsTr("Music");
+        case "todo":
+            return qsTr("Todo");
+        case "idle_responses":
+            return qsTr("Idle Responses");
+        case "theme_assistant":
+            return qsTr("Theme Assistant");
+        case "spike":
+            return qsTr("Spike Analysis");
+        default:
+            return preset || requestId || qsTr("AI");
+        }
+    }
+
+    function _aiFailureReason(errorMessage, details) {
+        if (details && details.error_type === "timeout")
+            return qsTr("timed out after ") + (details.timeout_s || 600) + "s";
+        const msg = String(errorMessage || "").trim();
+        if (msg === "")
+            return qsTr("request failed");
+        return msg.length > 60 ? msg.slice(0, 57) + "..." : msg;
+    }
+
+    function _isSilentAiRequest(requestId, preset) {
+        const keys = [
+            String(requestId || "").trim().toLowerCase(),
+            String(preset || "").trim().toLowerCase()
+        ].filter(k => k !== "");
+        if (keys.length === 0)
+            return false;
+        return C.SILENT_AI_FAILURES.some(s => {
+            const normalized = String(s || "").trim().toLowerCase();
+            return normalized !== "" && keys.indexOf(normalized) >= 0;
+        });
+    }
+
+    function handleAiRequestFailure(requestId, preset, errorMessage, details) {
+        if (root._isSilentAiRequest(requestId, preset)) {
+            console.warn("Coordinator: Silent AI failure -> " + (requestId || preset));
+            return;
+        }
+
+        const colors = getColorsForState("warning");
+        const label = root._aiRequestLabel(requestId, preset);
+        const reason = root._aiFailureReason(errorMessage, details);
+        CapsuleManager.request({
+            priority: C.WARNING,
+            source: C.SRC_SYSTEM,
+            icon: "",
+            text: qsTr("AI request failed") + ": " + label + " (" + reason + ")",
+            timeout: 5000,
+            bgColor1: colors.bg1,
+            bgColor2: colors.bg2,
+            fgColor: colors.fg,
+            changeH: true,
+            playTone: false
+        });
+    }
 
     // 1. Weather Logic
     function handleWeatherUpdate(aiData) {

@@ -38,14 +38,14 @@ BaseGeneralSettings {
     // 2. المزامنة
     // =========================================================
     function syncFromConfig() {
-        localUsername = App.username || "User";
-        localSubtitle = App.subtitle || "Welcome back";
-        localAvatar = App.profilePicture || "";
+        localUsername = App.username;
+        localSubtitle = App.subtitle;
+        localAvatar = App.profilePicture;
 
-        localCountry = App.country || "";
-        localCity = App.city || "";
-        localWeatherLocation = App.weatherLocation || "";
-        localFirstDayOfWeek = App.firstDayOfWeek !== undefined ? App.firstDayOfWeek : 6;
+        localCountry = App.country;
+        localCity = App.city;
+        localWeatherLocation = App.weatherLocation;
+        localFirstDayOfWeek = App.firstDayOfWeek;
         localUsePrayerTimes = App.usePrayerTimes;
     }
 

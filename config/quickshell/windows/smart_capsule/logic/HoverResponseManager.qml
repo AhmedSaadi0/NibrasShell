@@ -110,12 +110,11 @@ Singleton {
 
         isPrefetching = true;
 
-        const command = App.scripts.python.callIdleCapsuleHoverBulkAi;
-        const args = ["--message_vars", JSON.stringify({
-                count: count
-            })];
-
-        AiService.sendRequest(command, args, function (data) {
+        AiService.sendRequest({
+            preset: "idle_capsule",
+            message_key: "idle_capsule_bulk",
+            message_vars: { count: count }
+        }, function (data) {
             isPrefetching = false;
             let list = (data && data.responses && Array.isArray(data.responses)) ? data.responses : [];
             let cleaned = [];
@@ -167,18 +166,20 @@ Singleton {
         hasStartupRequested = true;
         isPrefetching = true;
 
-        const command = App.scripts.python.callIdleCapsuleHoverStartupAi;
         const bootLogs = SystemService.bootLogsModel ? SystemService.bootLogsModel : [];
-        const args = ["--message_vars", JSON.stringify({
+
+        AiService.sendRequest({
+            preset: "idle_capsule",
+            message_key: "idle_capsule_startup",
+            message_vars: {
                 count: count,
                 boot_status: SystemService.bootAnalysisStatus,
                 boot_title: SystemService.bootStatusTitle,
                 boot_summary: SystemService.aiBootSummary,
                 boot_time: SystemService.bootTimeText,
                 boot_logs: JSON.stringify(bootLogs)
-            })];
-
-        AiService.sendRequest(command, args, function (data) {
+            }
+        }, function (data) {
             isPrefetching = false;
             let list = (data && data.responses && Array.isArray(data.responses)) ? data.responses : [];
             let cleaned = [];

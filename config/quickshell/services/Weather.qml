@@ -153,10 +153,6 @@ Singleton {
     property var aiTags: []
     property bool aiIsUrgent: false
 
-    // ذاكرة المحادثة مع الـ AI — تُعاد للوراء فقط (في الذاكرة)
-    // تُفقد عند إعادة تشغيل القشرة، ويُعاد بناؤها من أول تحليل
-    property var _aiHistory: []
-
     // ========================================================================
     // 2. Signals
     // ========================================================================
@@ -229,12 +225,11 @@ Singleton {
                 };
 
                 const message = JSON.stringify(filteredData);
-                const command = App.scripts.python.callWeatherAi;
 
                 console.info("[Weather] Sending filtered data to AI Gateway...");
 
                 // 2. الاتصال عبر AiService
-                AiService.sendRequest(command, ["--message", message], function (aiData) {
+                AiService.sendRequest({ preset: "weather", message: message }, function (aiData) {
                     // aiData هو كائن نظيف تماماً الآن
                     console.info("[Weather] AI Success.");
 
@@ -272,14 +267,7 @@ Singleton {
                     // في حال الفشل، نعود للتحديث الافتراضي (مثلاً كل 15 دقيقة)
                     refreshTimer.interval = 15 * 60 * 1000;
                     refreshTimer.restart();
-                }, "WeatherService", 1, {
-                    // ذاكرة المحادثة: نُرسل التحليلات السابقة لتفادي فقدان السياق
-                    history: JSON.stringify(root._aiHistory),
-                    historyCap: App.weatherAiHistoryTurns,
-                    onHistoryUpdated: function (newHistory) {
-                        root._aiHistory = newHistory;
-                    }
-                });
+                }, "WeatherService", 1);
             } else {
                 console.error("Missing required weather fields for AI analysis.");
             }

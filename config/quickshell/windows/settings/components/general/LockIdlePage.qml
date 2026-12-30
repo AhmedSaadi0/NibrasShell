@@ -17,16 +17,16 @@ BaseGeneralSettings {
 
     readonly property var theme: page.selectedTheme
 
-    property bool localLockEnabled: true
+    property bool localLockEnabled: false
     property bool localAutoLockEnabled: false
-    property int localDimTimeoutSec: 300
-    property int localLockTimeoutSec: 900
-    property int localDpmsOffAfterLockSec: 60
+    property int localDimTimeoutSec: 0
+    property int localLockTimeoutSec: 0
+    property int localDpmsOffAfterLockSec: 0
     property int localAutoSuspendSec: 0
-    property real localDimOverlayOpacity: 0.65
-    property int localDimBacklightPercent: 20
-    property bool localRespectIdleInhibitors: true
-    property bool localLockOnSuspend: true
+    property real localDimOverlayOpacity: 0
+    property int localDimBacklightPercent: 0
+    property bool localRespectIdleInhibitors: false
+    property bool localLockOnSuspend: false
 
     function clampInt(value, min, max) {
         let n = Number(value);
@@ -38,7 +38,7 @@ BaseGeneralSettings {
     function clampOpacity(value) {
         let n = Number(value);
         if (!isFinite(n))
-            n = 0.65;
+            n = 0;
         const clamped = Math.min(1, Math.max(0, n));
         return Math.round(clamped * 100) / 100;
     }

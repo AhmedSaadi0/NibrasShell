@@ -14,14 +14,25 @@ class OpenAIProvider(LLMProvider):
         system_instruction=None,
         temperature=0.7,
         json_mode=False,
+        timeout=600,
     ):
         super().__init__(
-            api_key, model, system_instruction, temperature, json_mode
+            api_key,
+            model,
+            system_instruction,
+            temperature,
+            json_mode,
+            timeout,
         )
         self.base_url = base_url
 
     def generate(self, message, history):
-        client = OpenAI(api_key=self.api_key, base_url=self.base_url)
+        client = OpenAI(
+            api_key=self.api_key,
+            base_url=self.base_url,
+            timeout=self.timeout,
+            max_retries=0,
+        )
 
         messages = []
         if self.system_instruction:

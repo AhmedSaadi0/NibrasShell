@@ -1,5 +1,6 @@
 pragma Singleton
 
+import QtQml
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -17,11 +18,222 @@ Singleton {
     signal analysisCompleted(string emotion, string comment, var tags)
 
     readonly property var players: Mpris.players.values
-    property int activeIndex: 0
     property int timerDelayInSeconds: 5
-    readonly property var activePlayer: (players.length > 0) ? players[activeIndex < players.length ? activeIndex : 0] : null
+
+    // --- حالة اختيار المشغّل النشط (انظر قسم «اختيار المشغّل النشط») ---
+    // فصل الاختيار اليدوي عن الحالة المحسوبة؛ المفتاح الواحد كان سيُلغي
+    // احترام اختيار المستخدم لمشغّل متوقف.
+    property string manualKey: ""       // يُضبط فقط عند اختيار المستخدم يدوياً
+    property real manualSelectedAt: 0    // طابع الاختيار اليدوي (real وليس int: Date.now() يتجاوز 32-bit)
+    property string lastActiveKey: ""   // آخر مشغّل معروض (لا تُفرَّغ الواجهة عند الإيقاف المؤقت)
+    property var lastStartedAt: ({})    // { dbusName: timestamp } لكل انتقال إلى isPlaying = true
+    property string _resolvedKey: ""    // يُكتب فقط داخل resolveActivePlayer()
+
+    // بحث صرف عن المفتاح المحلول — لا كتابة داخل أي binding (منعاً لـ Binding Loops).
+    readonly property var activePlayer: root._playerByKey(root._resolvedKey)
     readonly property bool hasPlayer: activePlayer !== null
     readonly property bool isPlaying: activePlayer ? activePlayer.isPlaying : false
+
+    // المفتاح المحلول للمشغّل النشط — واجهة عامة للواجهة (بدل قراءة _resolvedKey مباشرة).
+    readonly property string activeKey: _resolvedKey
+
+    // ============================================================
+    //  اختيار المشغّل النشط — منطق اختيار خالص لا يمسّ منطق الذكاء الاصطناعي
+    //  القاعدة الأساسية:
+    //  1) مشغّل يعمل الآن = لا تبديل تلقائي عنه إطلاقاً.
+    //  2) التبديل التلقائي فقط عند عدم وجود مشغّل يعمل.
+    //  3) الاختيار اليدوي يُحترَم ولا تحاربه السياسة التلقائية.
+    // ============================================================
+
+    // مفتاح ثابت للمشغّل: dbusName فريد داخل الجلسة، ثم desktopEntry ثم identity احتياطاً.
+    // (dbusName صالح داخل الجلسة فقط — لا يُحفظ دائماً؛ المتصفّحات تلحق به instanceXXXX متغيّرة.)
+    function playerKey(p) {
+        if (!p)
+            return "";
+        if (p.dbusName)
+            return p.dbusName;
+        if (p.desktopEntry)
+            return p.desktopEntry;
+        if (p.identity)
+            return p.identity;
+        return "";
+    }
+
+    function _playerByKey(key) {
+        if (!key)
+            return null;
+        const ps = players;
+        for (let i = 0; i < ps.length; i++) {
+            if (root.playerKey(ps[i]) === key)
+                return ps[i];
+        }
+        return null;
+    }
+
+    // تسجيل زمن بداية التشغيل عند كل انتقال إلى isPlaying = true (لكسر التعادل).
+    function _noteStarted(p) {
+        const k = root.playerKey(p);
+        if (!k)
+            return;
+        const next = Object.assign({}, root.lastStartedAt);
+        next[k] = Date.now();
+        root.lastStartedAt = next;
+    }
+
+    function _noteStartedIfPlaying(p) {
+        if (!p || !p.isPlaying)
+            return;
+        const k = root.playerKey(p);
+        if (!k)
+            return;
+        // لا يُعاد التسجيل عند إعادة بناء الوكلاء (تغيّر القائمة بسبب مشغّل آخر):
+        // وقت البدء الحقيقي يُسجَّل فقط عند الانتقال أو عند أول ظهور للمشغّل.
+        if (root.lastStartedAt[k])
+            return;
+        root._noteStarted(p);
+    }
+
+    // المرشّح a أفضل من b؟ الأحدث بدءاً، ثم canControl/trackTitle
+    // (لتجنّب المشغّلات الوهمية والمكرّرة في المتصفّحات)، ثم dbusName لحسم حتمي.
+    function _isBetterCandidate(a, b) {
+        const sa = root.lastStartedAt[root.playerKey(a)] || 0;
+        const sb = root.lastStartedAt[root.playerKey(b)] || 0;
+        if (sa !== sb)
+            return sa > sb;
+        const ca = (a.canControl === true && a.trackTitle) ? 1 : 0;
+        const cb = (b.canControl === true && b.trackTitle) ? 1 : 0;
+        if (ca !== cb)
+            return ca > cb;
+        return root.playerKey(a) > root.playerKey(b);
+    }
+
+    // تنظيف مدخلات المشغّلات التي اختفت حتى لا تنمو الخريطة بلا حدود.
+    function _cleanupStartedAt() {
+        const src = root.lastStartedAt;
+        const keys = Object.keys(src);
+        if (keys.length === 0)
+            return;
+        const kept = {};
+        for (let i = 0; i < keys.length; i++) {
+            if (root._playerByKey(keys[i]) !== null)
+                kept[keys[i]] = src[keys[i]];
+        }
+        if (Object.keys(kept).length !== keys.length)
+            root.lastStartedAt = kept;
+    }
+
+    // دالة الحلّ الإمبراتيفية — المكان الوحيد الذي يكتب
+    // _resolvedKey/lastActiveKey/manualKey (لا كتابة داخل أي binding أبداً).
+    function resolveActivePlayer() {
+        const ps = players;
+
+        // 1) الاختيار اليدوي يُحترم (سواء كان المشغّل المختار يعمل أو متوقفاً)
+        if (root.manualKey) {
+            const manual = root._playerByKey(root.manualKey);
+            if (manual) {
+                // يُصفَّر manualKey فقط إذا بدأ مشغّل آخر التشغيل بعد الاختيار اليدوي،
+                // وكان المختار يدوياً لا يعمل الآن (لا نسرق تركيزاً من مشغّل يعمل).
+                let stolen = false;
+                if (!manual.isPlaying && root.manualSelectedAt > 0) {
+                    for (let i = 0; i < ps.length; i++) {
+                        const k = root.playerKey(ps[i]);
+                        if (k === root.manualKey)
+                            continue;
+                        if ((root.lastStartedAt[k] || 0) > root.manualSelectedAt) {
+                            stolen = true;
+                            break;
+                        }
+                    }
+                }
+                if (!stolen) {
+                    root._resolvedKey = root.manualKey;
+                    root.lastActiveKey = root.manualKey;
+                    return;
+                }
+                root.manualKey = "";
+                root.manualSelectedAt = 0;
+            } else {
+                // المشغّل المختار يدوياً اختفى من القائمة (أُغلق تبويبه مثلاً)
+                root.manualKey = "";
+                root.manualSelectedAt = 0;
+            }
+        }
+
+        // 2) لا تبديل تلقائي ما دام المشغّل الحالي يعمل
+        const current = root._playerByKey(root.lastActiveKey);
+        if (current && current.isPlaying) {
+            root._resolvedKey = root.lastActiveKey;
+            return;
+        }
+
+        // 3) انتخاب المشغّلات العاملة مع كسر التعادل (الأحدث بدءاً أولاً)
+        let winner = null;
+        for (let i = 0; i < ps.length; i++) {
+            const p = ps[i];
+            if (!p.isPlaying || !root.playerKey(p))
+                continue;
+            if (winner === null || root._isBetterCandidate(p, winner))
+                winner = p;
+        }
+        if (winner) {
+            root._resolvedKey = root.playerKey(winner);
+            root.lastActiveKey = root._resolvedKey;
+            return;
+        }
+
+        // 4) لا أحد يعمل: أبقِ آخر مشغّل معروض، وإلا أول مشغّل في القائمة، وإلا null
+        if (current) {
+            root._resolvedKey = root.lastActiveKey;
+            return;
+        }
+        if (ps.length > 0) {
+            root._resolvedKey = root.playerKey(ps[0]);
+            root.lastActiveKey = root._resolvedKey;
+            return;
+        }
+        root._resolvedKey = "";
+    }
+
+    // مدخل الاختيار اليدوي الوحيد — يُستدعى من cyclePlayers ومن قائمة المرحلة 2.
+    function selectPlayerManually(p) {
+        if (!p)
+            return;
+        const k = root.playerKey(p);
+        if (!k)
+            return;
+        root.manualKey = k;
+        root.manualSelectedAt = Date.now();
+        root.resolveActivePlayer();
+    }
+
+    // رصد isPlaying لكل مشغّل على حدة. MusicService Singleton غير مرئي (ليس Item)
+    // لذا يُستبعد Repeater، ويُعتمد Instantiator مع delegate: Connections.
+    // تم التحقق عملياً على Quickshell 0.3.2: يقبل Mpris.players.values كنموذج،
+    // وisPlayingChanged تُطلق عبر الوكيل، والتنظيف عند الحذف يتم دون تسريب اتصالات.
+    Instantiator {
+        // نموذج QAbstractListModel مباشرة (لا نسخة .values): يُنشئ/يزيل الوكيل
+        // للمشغّل المُضاف/المُزال فقط، بدل إعادة بناء كل الاتصالات عند أي تغيير.
+        model: Mpris.players
+        delegate: Connections {
+            target: modelData
+            function onIsPlayingChanged() {
+                if (modelData.isPlaying)
+                    root._noteStarted(modelData);
+                root.resolveActivePlayer();
+            }
+        }
+        onObjectAdded: (index, object) => {
+            // قد يُسجَّل مشغّل وهو يعمل أصلاً (إقلاع الـ shell أثناء تشغيل موسيقى)
+            if (object && object.target)
+                root._noteStartedIfPlaying(object.target);
+            root.resolveActivePlayer();
+        }
+        Component.onCompleted: {
+            for (let i = 0; i < root.players.length; i++)
+                root._noteStartedIfPlaying(root.players[i]);
+            root.resolveActivePlayer();
+        }
+    }
 
     // بيانات الأغنية
     readonly property string title: (activePlayer && activePlayer.trackTitle) ? activePlayer.trackTitle : "Unknown"
@@ -48,7 +260,6 @@ Singleton {
     //  كل اقتراح يُسجَّل مع حالته: pending / opened / played
     // ============================================================
     property var suggestionLog: []
-    property var _aiHistory: []
     readonly property int maxSuggestionLog: 12
     readonly property int suggestionExpiryMinutes: 45
 
@@ -56,8 +267,8 @@ Singleton {
     //  مراقبة التغييرات
     // ============================================================
     onPlayersChanged: {
-        if (activeIndex >= players.length)
-            activeIndex = 0;
+        root._cleanupStartedAt();
+        root.resolveActivePlayer();
     }
 
     onFullInfoChanged: {
@@ -119,7 +330,7 @@ Singleton {
     //  الذكاء الاصطناعي
     // ============================================================
     function analyzeWithAI(isResumeContext) {
-        if (!App.scripts.python || !App.scripts.python.callMusicAi)
+        if (!App.scripts.python || !App.scripts.python.aiService)
             return;
 
         // تجهيز بيانات السياق
@@ -189,10 +400,7 @@ ${suggestionFeedback}
         // =========================================================
         // الاتصال عبر AiService
         // =========================================================
-        const command = App.scripts.python.callMusicAi;
-        const args = ["--message", message];
-
-        AiService.sendRequest(command, args, function (data) {
+        AiService.sendRequest({ preset: "music", message: message }, function (data) {
             // تجاهل الرد المتأخر إذا تغيرت الأغنية أو صدر طلب أحدث
             if (requestId !== root._requestSeq || root.fullInfo !== currentSongInfo) {
                 console.info("[MusicService] Ignoring stale AI response for:", currentSongInfo);
@@ -221,14 +429,7 @@ ${suggestionFeedback}
             }
         }, function (errorMessage) {
             console.error("[MusicService] AI Failed via Gateway: " + errorMessage);
-        }, "MusicService", 2, {
-            // ذاكرة المحادثة: يشارك الذكاء الاصطناعي اقتراحاته السابقة وتعليقاتنا
-            history: JSON.stringify(root._aiHistory),
-            historyCap: App.musicAiHistoryTurns,
-            onHistoryUpdated: function (newHistory) {
-                root._aiHistory = newHistory;
-            }
-        });
+        }, "MusicService", 2);
     }
 
     // ============================================================
@@ -534,8 +735,17 @@ ${suggestionFeedback}
             activePlayer.stop();
     }
     function cyclePlayers() {
-        if (players.length > 1)
-            activeIndex = (activeIndex + 1) % players.length;
+        if (players.length <= 1)
+            return;
+        // الموضع الحالي حسب المفتاح المحلول (لا حسب فهرس متقلّب)
+        let currentIdx = -1;
+        for (let i = 0; i < players.length; i++) {
+            if (root.playerKey(players[i]) === root._resolvedKey) {
+                currentIdx = i;
+                break;
+            }
+        }
+        root.selectPlayerManually(players[(currentIdx + 1) % players.length]);
     }
 
     NibrasShellShortcut {

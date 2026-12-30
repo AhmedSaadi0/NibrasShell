@@ -2,12 +2,17 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
+import "root:/config"
 
 Singleton {
     id: root
 
+    // إشارة تُطلق عند فشل أي طلب AI (تُستخدم في Smart Capsule و System Guard)
+    signal requestFailed(string requestId, string preset, string errorMessage, var details)
+
     // =========================================================
-    // إعدادات الحماية من الحظر (Rate Limiting)
+    // إعدادات الحماية من الحظر (Rate Limiting) — الطابور كما هو
     // =========================================================
     property int requestCooldownMs: 3000   // وقت الانتظار بين كل طلب وطلب (3 ثواني)
     property int requestThrottleMs: 15000  // الوقت المطلوب قبل السماح بتكرار نفس نوع الطلب (15 ثانية)
@@ -16,44 +21,33 @@ Singleton {
     property bool _isBusy: false
     property var _lastRunTimes: ({}) // سجل يحفظ متى تم تشغيل كل طلب
 
+    // حالة النقل إلى خدمة الباكند الدائمة (JSONL عبر stdin/stdout)
+    property var _active: null
+    property var _outbox: []
+    property bool _backendReady: false
+
     // =========================================================
     // أدوات الطباعة للوج
     // =========================================================
-    function _safePrettyJson(value) {
-        try {
-            return JSON.stringify(value, null, 2);
-        } catch (e) {
-            return `[unserializable: ${e}]`;
-        }
-    }
+    function _logOutgoingRequest(requestId, payload) {
+        console.info(`[AiService] [Queue: ${_queue.length}] Sending request: ${requestId} (preset=${payload.preset || ""})`);
 
-    function _extractMessageArg(args) {
-        if (!args || !args.length)
-            return "";
-        const idx = args.indexOf("--message");
-        return (idx !== -1 && idx + 1 < args.length) ? args[idx + 1] : "";
-    }
-
-    function _logOutgoingRequest(requestId, args, fullCmd) {
-        console.info(`[AiService] [Queue: ${_queue.length}] Preparing request: ${requestId}`);
-
-        // طباعة البيانات الفعلية المرسلة للذكاء الاصطناعي (كما هي)
-        const payload = _extractMessageArg(args);
-        if (payload) {
+        const message = payload.message ? String(payload.message) : "";
+        if (message) {
             const maxLen = 3000;
-            const shown = payload.length > maxLen ? payload.slice(0, maxLen) + "\n... [truncated]" : payload;
-            console.info(`[AiService] --> PAYLOAD for '${requestId}' (${payload.length} chars):\n${shown}`);
+            const shown = message.length > maxLen ? message.slice(0, maxLen) + "\n... [truncated]" : message;
+            console.info(`[AiService] --> PAYLOAD for '${requestId}' (${message.length} chars):\n${shown}`);
         }
     }
 
     // =========================================================
-    // الدالة الرئيسية الذكية
+    // الدالة الرئيسية الذكية — تجهيز الطلبات وترتيبها حسب الأولوية
     // =========================================================
     // 0 = Low (Background tasks like Hover, System Actions)
     // 1 = Normal (Weather, Todo, Boot Analysis)
     // 2 = High (Music changes, System Spikes, Direct User Actions)
 
-    function sendRequest(command, args, callback, errorCallback, requestId = "default", priority = 1, options = {}) {
+    function sendRequest(request, callback, errorCallback, requestId = "default", priority = 1) {
         const now = Date.now();
 
         // منع التكرار (كما هو)
@@ -71,13 +65,11 @@ Singleton {
 
         // إنشاء كائن الطلب مع الأولوية
         let requestItem = {
-            cmd: command,
-            args: args,
+            req: request || {},
             cb: callback,
             errCb: errorCallback,
             id: requestId,
-            prio: priority,
-            opts: options || {}
+            prio: priority
         };
 
         // إدراج الطلب في المكان الصحيح بناءً على الأولوية
@@ -86,7 +78,7 @@ Singleton {
         _processNext();
     }
 
-    // دالة جديدة لترتيب الطابور حسب الأولوية
+    // دالة ترتيب الطابور حسب الأولوية (كما هي)
     function _insertWithPriority(item) {
         let inserted = false;
         // نبحث عن أول عنصر أولويته أقل من العنصر الجديد، ونضعه قبله
@@ -104,7 +96,7 @@ Singleton {
     }
 
     // =========================================================
-    // المعالجة والطابور
+    // المعالجة والطابور (كما هو)
     // =========================================================
     function _processNext() {
         if (root._isBusy || root._queue.length === 0)
@@ -118,106 +110,108 @@ Singleton {
             root._lastRunTimes[next.id] = Date.now();
         }
 
-        _runTask(next.cmd, next.args, next.cb, next.errCb, next.id, next.opts || {});
+        _runTask(next);
     }
 
-    function _runTask(command, args, callback, errorCallback, requestId, options) {
-        const component = Qt.createComponent("AiTask.qml");
+    // إرسال الطلب إلى خدمة الباكند الدائمة (بدون أي timeout أو انتظار في QML)
+    function _runTask(item) {
+        const request = item.req || {};
+        const payload = {
+            id: item.id,
+            preset: request.preset || "",
+            message: request.message !== undefined ? request.message : null,
+            message_key: request.message_key || null,
+            message_vars: request.message_vars || {}
+        };
 
-        var fullCmd = [...command];
-        if (args)
-            fullCmd = fullCmd.concat(args);
+        root._active = {
+            id: item.id,
+            req: payload,
+            cb: item.cb,
+            errCb: item.errCb
+        };
 
-        // إذا قدّم المتصل تاريخاً للمحادثة، نحقنه في الأمر كـ --history <json>
-        // الباك إند (scripts/python/ai/main.py) يستقبله ويحدّث updated_history
-        if (options && options.history && options.history.length > 2) {
-            fullCmd = fullCmd.concat(["--history", options.history]);
+        _logOutgoingRequest(item.id, payload);
+        _sendLine(payload);
+    }
+
+    function _sendLine(obj) {
+        if (root._backendReady && aiBackend.running) {
+            aiBackend.write(JSON.stringify(obj) + "\n");
+            return;
+        }
+        root._outbox.push(obj);
+        if (!root._canStartBackend()) {
+            console.warn("[AiService] Backend not ready; request queued until paths are ready.");
+            return;
+        }
+        if (!aiBackend.running)
+            aiBackend.running = true;
+    }
+
+    function _canStartBackend() {
+        return App.pathsReady && App.pythonPath !== "" && App.configFilePath !== "";
+    }
+
+    function _handleResponseLine(line) {
+        const text = String(line || "").trim();
+        if (!text)
+            return;
+
+        var response = null;
+        try {
+            response = JSON.parse(text);
+        } catch (e) {
+            console.error("[AiService] Invalid backend response:", e.message, "| raw:", text.substring(0, 200));
+            _settleFailure("Invalid response from AI backend: " + e.message, null);
+            return;
         }
 
-        _logOutgoingRequest(requestId, args, fullCmd);
+        const active = root._active;
+        if (!active) {
+            console.warn("[AiService] Ignoring unsolicited backend response for id:", response.id);
+            return;
+        }
 
-        const task = component.createObject(root, {
-            "command": fullCmd
-        });
+        root._active = null;
 
-        task.success.connect(envelope => {
-            // تحويل الـ envelope إلى نتيجة نهائية: تنظيف الـ response + استخراج التاريخ المحدّث
-            var result = root._envelopeToResult(envelope, options);
-            if (!result) {
-                if (errorCallback)
-                    errorCallback("Failed to parse AI response or invalid JSON.");
-                task.destroy();
-                cooldownTimer.start();
-                return;
-            }
-
-            // التوافق العكسي: callback يستلم الـ response فقط (نفس الشكل القديم)
-            if (callback)
-                callback(result.response);
-
-            // إشعار المتصل بالتاريخ المحدّث (إن كان مهتماً)
-            if (options && options.onHistoryUpdated)
-                options.onHistoryUpdated(result.updatedHistory);
-
-            task.destroy();
+        if (response && response.success === true) {
+            if (active.cb)
+                active.cb(response.response);
             cooldownTimer.start();
-        });
-
-        task.failed.connect(err => {
-            if (errorCallback)
-                errorCallback(err);
-            task.destroy();
-            cooldownTimer.start(); // حتى عند الفشل ننتظر لتجنب الانهيار المتكرر
-        });
-
-        task.start();
-    }
-
-    // =========================================================
-    // تحويل الـ envelope القادم من الباك إند إلى نتيجة نظيفة
-    // + قصّ التاريخ (cap) قبل تسليمه للمتصل
-    // =========================================================
-    function _envelopeToResult(envelope, options) {
-        if (!envelope || envelope.success !== true)
-            return null;
-
-        var raw = envelope.response;
-        if (raw === null || raw === undefined)
-            return null;
-
-        // تنظيف الـ response: قد يكون كائناً جاهزاً أو نصاً يحتاج تنظيف JSON
-        var cleaned = null;
-        if (typeof raw === "string") {
-            try {
-                var stripped = raw.replace(/```json/g, "").replace(/```/g, "").trim();
-                var firstBrace = stripped.indexOf("{");
-                var lastBrace = stripped.lastIndexOf("}");
-                if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-                    stripped = stripped.substring(firstBrace, lastBrace + 1);
-                }
-                cleaned = JSON.parse(stripped);
-            } catch (e) {
-                console.error("[AiService] Envelope response parse error:", e.message);
-                return null;
-            }
-        } else {
-            cleaned = raw;
+            return;
         }
 
-        // قصّ التاريخ (cap) — يأتي من App.* عبر الخيارات أو الافتراضي 10 أدوار
-        // 0 قيمة صالحة وتعني "تعطيل الذاكرة" فلا نُسقطها بالـ fallback الافتراضي
-        var history = Array.isArray(envelope.updated_history) ? envelope.updated_history : [];
-        var cap = (options && options.historyCap !== undefined && options.historyCap !== null)
-            ? options.historyCap : 10;
-        // كل "دور" = رسالتان (user + assistant)، فنحفظ cap*2 رسالة كأقصى حد
-        var maxMessages = Math.max(0, cap * 2);
-        if (history.length > maxMessages)
-            history = history.slice(history.length - maxMessages);
-
-        return { response: cleaned, updatedHistory: history };
+        const errorMessage = (response && response.error) ? String(response.error) : "AI request failed";
+        const details = (response && response.details) ? response.details : null;
+        root._finishFailure(active, errorMessage, details);
     }
 
-    // مؤقت التبريد (يسمح للـ API بالتنفس)
+    function _settleFailure(errorMessage, details) {
+        const active = root._active;
+        if (!active)
+            return;
+        root._active = null;
+        root._finishFailure(active, errorMessage, details);
+    }
+
+    function _finishFailure(active, errorMessage, details) {
+        console.error(`[AiService] Request '${active.id}' failed: ${errorMessage}`);
+
+        if (active.errCb)
+            active.errCb(errorMessage);
+
+        root.requestFailed(
+            String(active.id),
+            String((active.req && active.req.preset) || ""),
+            String(errorMessage),
+            details
+        );
+
+        cooldownTimer.start();
+    }
+
+    // مؤقت التبريد — جزء من الطابور كما هو (3 ثوانٍ بين الطلبات)
     Timer {
         id: cooldownTimer
         interval: root.requestCooldownMs
@@ -228,34 +222,38 @@ Singleton {
     }
 
     // =========================================================
-    // منظف الـ JSON
+    // خدمة الباكند الدائمة (Python) — JSONL عبر stdin/stdout
     // =========================================================
-    function cleanAndParseJson(rawText) {
-        if (!rawText || rawText.trim() === "")
-            return null;
+    Process {
+        id: aiBackend
+        running: root._canStartBackend()
+        stdinEnabled: true
+        command: [
+            App.pythonPath,
+            App.scripts.python.aiService,
+            "--config", App.configFilePath
+        ]
 
-        try {
-            console.info("[AiService] Raw text length:", rawText.length, "| First 200 chars:", rawText.substring(0, 200));
-            var result = JSON.parse(rawText);
+        stdout: SplitParser {
+            onRead: data => root._handleResponseLine(data)
+        }
 
-            if (!result.success || !result.response)
-                return null;
+        stderr: SplitParser {
+            onRead: data => console.info("[AiBackend]", data)
+        }
 
-            var finalData = result.response;
-
-            if (typeof finalData === 'string') {
-                var cleanJson = finalData.replace(/```json/g, "").replace(/```/g, "").trim();
-                var firstBrace = cleanJson.indexOf("{");
-                var lastBrace = cleanJson.lastIndexOf("}");
-                if (firstBrace !== -1 && lastBrace !== -1) {
-                    cleanJson = cleanJson.substring(firstBrace, lastBrace + 1);
-                }
-                finalData = JSON.parse(cleanJson);
+        onStarted: {
+            root._backendReady = true;
+            while (root._outbox.length > 0) {
+                aiBackend.write(JSON.stringify(root._outbox.shift()) + "\n");
             }
-            return finalData;
-        } catch (e) {
-            console.error("[AiService] Parsing Error:", e.message, "| Raw text:", rawText.substring(0, 300));
-            return null;
+        }
+
+        onExited: exitCode => {
+            root._backendReady = false;
+            console.error("[AiService] AI backend exited (code=" + exitCode + ")");
+            if (root._active)
+                root._settleFailure("AI backend exited (code=" + exitCode + ")", null);
         }
     }
 }

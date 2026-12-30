@@ -43,11 +43,17 @@ Slider {
         anchors.fill: parent
         enabled: control.enableChangeOnWheel
         onWheel: event => {
+            // احفظ القيمة قبل التعديل ثم أطلق moved() فقط إذا تغيّرت فعلياً،
+            // حتى تستجيب الواجهات التي تعتمد على onMoved بعد إزالة onValueChanged،
+            // ومن دون إخطار زائد عند الحدين from/to.
+            const prev = control.value;
             if (event.angleDelta.y > 0) {
                 control.value = Math.min(control.to, control.value + control.scrollStep);
             } else {
                 control.value = Math.max(control.from, control.value - control.scrollStep);
             }
+            if (control.value !== prev)
+                control.moved();
         }
     }
 }

@@ -344,6 +344,10 @@ Item {
     function applyCustomColorScheme(colors, schemeName) {
         if (!colors || !schemeName)
             return;
+        if (!App.pathsReady || App.xdgDataHome === "") {
+            console.error("[SystemBridge] Paths not ready; cannot write color scheme");
+            return;
+        }
 
         const safeName = String(schemeName).trim().replace(/[\/\\]/g, "_").replace(/\.\.+/g, "_");
         if (safeName === "" || safeName === "." || safeName === "_") {
@@ -351,14 +355,14 @@ Item {
             return;
         }
 
-        const baseHome = String(App.homePath || "").replace(/\/+$/, "");
-        if (baseHome === "") {
-            console.error("[SystemBridge] App.homePath is empty; cannot write color scheme");
+        const dataHome = String(App.xdgDataHome || "").replace(/\/+$/, "");
+        if (dataHome === "") {
+            console.error("[SystemBridge] App.xdgDataHome is empty; cannot write color scheme");
             return;
         }
 
         const content = Utils.Helper.generateAiPlasmaColorFile(colors, safeName);
-        const folderPath = `${baseHome}/.local/share/color-schemes`;
+        const folderPath = `${dataHome}/color-schemes`;
         const filePath = `${folderPath}/${safeName}.colors`;
 
         console.info("[SystemBridge] Writing custom Plasma color scheme to:", filePath);

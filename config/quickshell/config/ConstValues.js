@@ -26,6 +26,47 @@ const SRC_BATTERY = "battery";
 const SRC_WEATHER = "weather";
 const SRC_TODO = "todo";
 
+// --- AI failures that must not show a capsule (معرّفات/بريستات) ---
+const SILENT_AI_FAILURES = ["MusicService", "music", "weather", "system"];
+
+// --- AI request source classification (single source of truth) ---
+// Exact tokens first; only spike_analyze_* uses an explicit prefix match.
+const AI_SOURCE_KIND_MAP = {
+  weather: "weather",
+  weatherservice: "weather",
+  todo: "todo",
+  todoservice: "todo",
+  bootdetails: "boot_analysis",
+  boot_analyze: "boot_analysis",
+  bootsolutions: "boot_solutions",
+  boot_solution: "boot_solutions",
+  systemactions: "action",
+  system_action: "action",
+  music: "music",
+  musicservice: "music",
+  idle_capsule: "idle_responses",
+  hoverresponsesidle: "idle_responses",
+  hoverresponsesstartup: "idle_responses",
+  color_palette: "theme_assistant",
+  color_palette_ai: "theme_assistant",
+  spike_analyze: "spike",
+};
+
+function aiSourceKind(requestId, preset) {
+  const values = preset === undefined ? [requestId] : [requestId, preset];
+  for (let i = 0; i < values.length; i++) {
+    const raw = values[i];
+    const key = String(raw === undefined || raw === null ? "" : raw)
+      .trim()
+      .toLowerCase();
+    if (key === "") continue;
+    if (Object.prototype.hasOwnProperty.call(AI_SOURCE_KIND_MAP, key))
+      return AI_SOURCE_KIND_MAP[key];
+    if (key.indexOf("spike_analyze_") === 0) return "spike";
+  }
+  return "";
+}
+
 // --- Capsule States (حالة النافذة) ---
 const STATE_IDLE = "idle";
 const STATE_EXPANDED = "expanded";
