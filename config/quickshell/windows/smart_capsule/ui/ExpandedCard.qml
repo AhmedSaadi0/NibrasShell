@@ -37,9 +37,17 @@ Item {
         }
     }
 
+    // إغلاق قائمة المشغّلين — يُستدعى أيضاً صراحةً من SmartCapsule.collapse()
+    // (مثل showAiOverlay).
+    function closePlayerList() {
+        if (mediaPanel)
+            mediaPanel.closePlayerList();
+    }
+
     onVisibleChanged: {
         if (!root.visible) {
             showAiOverlay = false;
+            closePlayerList();
         }
     }
 
@@ -97,6 +105,7 @@ Item {
                 }
 
                 MediaExpanded {
+                    id: mediaPanel
                     anchors.fill: parent
                     opacity: root.currentTab === "media" ? 1 : 0
                     visible: opacity > 0

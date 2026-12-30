@@ -291,7 +291,7 @@ def test_service_run_jsonl_protocol(tmp_path):
     assert responses[2]["error"] == "boom"
 
 
-def test_local_provider_disables_thinking_and_sets_timeout():
+def test_local_provider_enables_thinking_and_sets_timeout():
     fake_response = mock.MagicMock()
     fake_response.json.return_value = {
         "choices": [{"message": {"content": '{"ok": true}'}}]
@@ -312,7 +312,7 @@ def test_local_provider_disables_thinking_and_sets_timeout():
 
     assert text == '{"ok": true}'
     _, kwargs = post.call_args
-    assert kwargs["json"]["chat_template_kwargs"] == {"enable_thinking": False}
+    assert kwargs["json"]["chat_template_kwargs"] == {"enable_thinking": True}
     assert kwargs["timeout"] == (10, 600)
     assert kwargs["json"]["stream"] is False
     fake_response.raise_for_status.assert_called_once()
